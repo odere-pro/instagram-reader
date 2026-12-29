@@ -53,6 +53,29 @@ def test_the_parts_of_a_covered_command_with_three_names_are_one_fact() -> None:
     assert sum("cuts the command" in remark for remark in remarks) == 1
 
 
+@pytest.mark.parametrize("piece", ["$ zento", "$ zento2-se", "$ zento2-set"])
+def test_one_part_of_a_covered_command_becomes_the_longest_form(piece: str) -> None:
+    spec, remarks = grounded(COVERED, facts=[command(piece, "[OCR f2]")])
+    assert [f.value for f in spec.facts] == ["$ zento2-setu"]
+    assert sum("cuts the command" in remark for remark in remarks) == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "others"),
+    [
+        ("make test", ["make tests"]),
+        ("python", ["python3", "python3.12"]),
+        ("npm run", ["npm run build", "npm run lint"]),
+        ("$ zento-setup", ["$ zento-se", "$ zento-set"]),
+    ],
+)
+def test_one_command_that_no_frame_cuts_twice_stays(value: str, others: list[str]) -> None:
+    screens = [f"[OCR f{n}] {text}" for n, text in enumerate([value, *others], 1)]
+    spec, remarks = grounded(pack(*screens), facts=[command(value, "[OCR f1]")])
+    assert [f.value for f in spec.facts] == [value]
+    assert not any("cut" in remark for remark in remarks)
+
+
 @pytest.mark.parametrize(
     ("first", "second", "names"),
     [

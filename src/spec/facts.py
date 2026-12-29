@@ -81,7 +81,8 @@ def without_cut_commands(facts: list[Fact], source: str) -> tuple[list[Fact], li
     for fact in facts:
         if fact in cut:
             continue
-        if fact in commands and any(is_cut(one, fact, source) for one in cut):
+        joined = any(is_cut(one, fact, source) for one in cut)
+        if fact in commands and (joined or is_covered(fact.value, source)):
             fact = fact.model_copy(update={"value": whole_text(fact.value, source)})
             remarks.append(f"The screen cuts the command {fact.value!r}: check the frame")
         kept.append(fact)
