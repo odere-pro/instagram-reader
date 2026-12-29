@@ -20,7 +20,7 @@ class Gain:
         return f"{name!r} ({value}) with {other!r} ({base}) for {self.group}"
 
 
-def _gains(drawings: list[Drawing], size: Decimal) -> list[Gain]:
+def gains_of(drawings: list[Drawing], size: Decimal) -> list[Gain]:
     return [
         Gain(group, high, low)
         for drawing in drawings
@@ -34,6 +34,11 @@ def _values(drawings: list[Drawing]) -> set[Decimal]:
     return {v for d in drawings for values in series(d).values() for _, v in values}
 
 
+def given_sizes(claim: Claim, drawings: list[Drawing]) -> list[Decimal]:
+    given = [Decimal(a.number) for a in amounts(claim.pass_threshold) if a.number.count(".") < 2]
+    return [size for size in given if size not in _values(drawings)]
+
+
 def _new_check(claim: Claim, gain: Gain, size: Decimal, drawings: list[Drawing]) -> str:
     told = " ".join((claim.claim, claim.baseline, claim.how_to_verify))
     own = claim.how_to_verify.strip().rstrip(".")
@@ -44,9 +49,8 @@ def _new_check(claim: Claim, gain: Gain, size: Decimal, drawings: list[Drawing])
 
 def _wrong_gain(claim: Claim, drawings: list[Drawing]) -> tuple[Gain, Decimal] | None:
     text = " ".join((claim.claim, claim.metric, claim.baseline, claim.pass_threshold))
-    given = [Decimal(a.number) for a in amounts(claim.pass_threshold) if a.number.count(".") < 2]
-    for size in given:
-        found = [] if size in _values(drawings) else _gains(drawings, size)
+    for size in given_sizes(claim, drawings):
+        found = gains_of(drawings, size)
         named = [gain for gain in found if holds(text, gain.group)] or found
         if len(named) == 1:
             told = f"{text} {claim.how_to_verify}"

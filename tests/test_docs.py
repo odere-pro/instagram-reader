@@ -137,6 +137,15 @@ def test_the_kit_commit_in_pyproject_matches_the_spec() -> None:
 
 KIT_REF = "26629179aa2fb3469ef67866c217beeb2713dc02"
 KIT_PLUGINS = ("eval-kit", "gateway-guard", "house-rules", "pii-guard", "reg-check", "team-build")
+UI_REF = "ac0d61ff61e6b90cc6bbf1aecd0a4251f2bb4da8"
+MARKETPLACES = {
+    "agentic-dev-kit": ("odere-pro/agentic-dev-kit", KIT_REF),
+    "ui-components-marketplace": ("odere-pro/ui-components-marketplace", UI_REF),
+}
+UI_PLUGINS = ("astro-kit", "design-principles", "storybook-kit")
+PLUGINS = {f"{name}@agentic-dev-kit" for name in KIT_PLUGINS} | {
+    f"{name}@ui-components-marketplace" for name in UI_PLUGINS
+}
 ADR_DIR = ROOT / "docs" / "adr"
 ADRS = ("0001-feature-packages.md", "0002-ports-codes-and-config-at-the-boundary.md")
 
@@ -153,12 +162,14 @@ def test_lefthook_runs_the_staged_checks_and_the_push_gate() -> None:
 
 
 @pytest.mark.req("RS-28")
-def test_settings_pin_the_marketplace_and_keep_plugins_and_the_stop_hook() -> None:
+def test_settings_pin_each_marketplace_and_keep_plugins_and_the_stop_hook() -> None:
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
-    source = settings["extraKnownMarketplaces"]["agentic-dev-kit"]["source"]
-    assert source["ref"] == KIT_REF
-    assert source["repo"] == "odere-pro/agentic-dev-kit"
-    assert settings["enabledPlugins"] == {f"{name}@agentic-dev-kit": True for name in KIT_PLUGINS}
+    known = {name: item["source"] for name, item in settings["extraKnownMarketplaces"].items()}
+    assert known == {
+        name: {"source": "github", "repo": repo, "ref": ref}
+        for name, (repo, ref) in MARKETPLACES.items()
+    }
+    assert settings["enabledPlugins"] == dict.fromkeys(PLUGINS, True)
     assert "hooks" in settings or "stop_check" in (ROOT / "devkit.toml").read_text()
 
 
