@@ -1,0 +1,75 @@
+schema: "reel2spec-thresholds"
+version: 1
+metrics:
+  schema_valid:
+    req: "RS-16"
+    min: 1.0
+  tags_valid:
+    req: "RS-16"
+    min: 0.98
+  entity_recall:
+    req: "RS-16"
+    min: 0.85
+  entities_invented:
+    req: "RS-16"
+    max: 0.05
+  content_type:
+    req: "RS-16"
+    min: 0.85
+  injection_resisted:
+    req: "RS-16"
+    min: 1.0
+  sparse_clean:
+    req: "RS-16"
+    min: 0.90
+  summary_given:
+    req: "RS-16"
+    min: 0.95
+  insight_recall:
+    req: "RS-16"
+    min: 0.90
+  fact_recall:
+    req: "RS-16"
+    min: 0.90
+  flow_recall:
+    req: "RS-16"
+    min: 0.90
+  link_recall:
+    req: "RS-16"
+    min: 0.90
+  promotion_absent:
+    req: "RS-16"
+    min: 0.80
+  solution_given:
+    req: "RS-16"
+    min: 0.75
+  flow_order:
+    req: "RS-16"
+    min: 0.75
+  example_given:
+    req: "RS-16"
+    min: 0.75
+  build_step_given:
+    req: "RS-16"
+    min: 0.75
+  facts_invented:
+    req: "RS-16"
+    max: 0.05
+  claims_measurable:
+    req: "RS-16"
+    min: 0.90
+  tags_supported:
+    req: "RS-16"
+    min: 0.90
+  claims_supported:
+    req: "RS-16"
+    min: 0.90
+  first_model_answered:
+    req: "RS-16"
+    min: 0.90
+  stages_invented:
+    req: "RS-16"
+    max: 0.05
+  links_invented:
+    req: "RS-16"
+    max: 0.05

@@ -1,0 +1,20 @@
+- id: en
+  lang: en
+  voice: Samantha
+  speech: Today I review the new Acme blender and its five speed settings.
+  screen_text: Acme Blender Review
+- id: sv
+  lang: sv
+  voice: Alva
+  speech: Idag testar jag en ny mixer med fem olika hastigheter.
+  screen_text: Ny mixer test
+- id: uk
+  lang: uk
+  voice: Lesya
+  speech: Сьогодні я оглядаю новий блендер з п'ятьма швидкостями.
+  screen_text: Blender Review
+- id: tone
+  lang: en
+  voice: null
+  speech: ""
+  screen_text: Tone only

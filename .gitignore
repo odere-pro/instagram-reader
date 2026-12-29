@@ -1,0 +1,10 @@
+work/
+specs/
+out/
+cookies*.txt
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage

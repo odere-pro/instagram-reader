@@ -1,0 +1,17 @@
+{
+  "enabledPlugins": {
+    "house-rules@agentic-dev-kit": true,
+    "team-build@agentic-dev-kit": true,
+    "pii-guard@agentic-dev-kit": true,
+    "eval-kit@agentic-dev-kit": true
+  },
+  "extraKnownMarketplaces": {
+    "agentic-dev-kit": {
+      "source": {
+        "source": "github",
+        "repo": "odere-pro/agentic-dev-kit",
+        "ref": "13aa3c5b7be17da458241ca2a50fe89b58fdcac5"
+      }
+    }
+  }
+}

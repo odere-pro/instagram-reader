@@ -1,0 +1,1 @@
+TIER_NAME = r"(?:TIER[ -]?)?([SABCDEF])((?:\+|-(?!TIER))?)(?:[ -]?TIER)?"

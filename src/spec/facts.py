@@ -1,0 +1,73 @@
+import re
+
+from kernel.models import Claim, Evidence, Fact
+from spec.amounts import THOUSANDS, holds_value, missing_amounts, unit_differs
+from spec.match import holds
+from spec.number_words import LANGUAGE_LINE, speech_in_digits
+from spec.tags import evidence_texts
+
+PACK_MARKS = ("<evidence>", "</evidence>", LANGUAGE_LINE)
+SEPARATORS = re.compile(r"[\s_]+|(?<=[^\W\d_])-(?=[^\W\d_])|[.,;:]+$")
+
+
+def grounds(evidence: Evidence) -> tuple[str, str]:
+    lines = [line for line in evidence.text.splitlines() if not line.startswith(PACK_MARKS)]
+    return evidence_texts(evidence.model_copy(update={"text": "\n".join(lines)}))
+
+
+def with_spoken(measured: str, evidence: Evidence) -> str:
+    return "\n".join(filter(None, [measured, speech_in_digits(evidence)]))
+
+
+def same_text(text: str) -> str:
+    return SEPARATORS.sub("", THOUSANDS.sub("", text.lower()))
+
+
+def fact_key(fact: Fact) -> tuple[str, str]:
+    value, unit = same_text(fact.value), same_text(fact.unit)
+    return same_text(fact.name), value if value.endswith(unit) else value + unit
+
+
+def supports(source: str, fact: Fact) -> bool:
+    return holds_value(source, fact.value) and not unit_differs(source, fact)
+
+
+def drop_remark(label: str, fact: Fact, sources: tuple[str, str]) -> str:
+    if any(holds(source, fact.value) for source in sources):
+        return f"Dropped fact {label} {fact.unit!r}: the evidence gives the number another unit"
+    return f"Dropped fact {label}: the evidence does not hold the value"
+
+
+def ground_facts(facts: list[Fact], measured: str, notes: str) -> tuple[list[Fact], list[str]]:
+    kept: list[Fact] = []
+    seen: set[tuple[str, str]] = set()
+    remarks: list[str] = []
+    for fact in facts:
+        key = fact_key(fact)
+        if key in seen:
+            continue
+        seen.add(key)
+        label = f"{fact.name!r} = {fact.value!r}"
+        if supports(measured, fact):
+            kept.append(fact)
+        elif supports(notes, fact):
+            kept.append(fact)
+            remarks.append(f"Fact {label} has support in a frame note only: check the frame")
+        else:
+            remarks.append(drop_remark(label, fact, (measured, notes)))
+    return kept, remarks
+
+
+def ground_thresholds(claims: list[Claim], everything: str) -> tuple[list[Claim], list[str]]:
+    kept_claims: list[Claim] = []
+    remarks: list[str] = []
+    for claim in claims:
+        if not missing_amounts(everything, claim.pass_threshold):
+            kept_claims.append(claim)
+            continue
+        kept_claims.append(claim.model_copy(update={"pass_threshold": ""}))
+        remarks.append(
+            f"Removed the pass threshold {claim.pass_threshold!r} of the claim "
+            f"{claim.claim!r}: the evidence does not hold the number"
+        )
+    return kept_claims, remarks

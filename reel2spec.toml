@@ -1,0 +1,6 @@
+openrouter_model = "anthropic/claude-fable-5.2"
+ollama_model = "gemma4:26b"
+ollama_timeout_s = 600
+ollama_num_ctx = 32768
+whisper_model = "large-v3-turbo"
+whisper_compute_type = "float32"

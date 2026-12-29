@@ -1,0 +1,6 @@
+asr_word_recall:
+  min: 0.90
+ocr_text_recall:
+  min: 0.90
+invented_words:
+  max: 0

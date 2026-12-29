@@ -1,0 +1,19 @@
+pre-commit:
+  parallel: true
+  commands:
+    ruff-check:
+      glob: "*.py"
+      run: uv run ruff check {staged_files}
+    lint-code:
+      glob: "*.py"
+      run: uv run python -m devkit_lints.lint_code
+    lint-frontmatter:
+      glob: "*.md"
+      run: uv run python -m devkit_lints.lint_frontmatter
+    lint-structure:
+      run: uv run python -m devkit_lints.lint_structure
+
+pre-push:
+  commands:
+    check:
+      run: make check

@@ -1,0 +1,26 @@
+[project]
+apps = ["."]
+
+[structure]
+roots = ["src"]
+fixed = ["evals", "tests"]
+tests = "folder"
+
+[frontmatter]
+kinds = ["agents", "todo", "readme", "spec", "design", "adr", "plan", "docs", "record"]
+exempt = ["**/SKILL.md", "evals/*/eval/RESULTS.md"]
+scopes = ["root", "src", "evals", "tests", "docs", "adr", "spec", "design", "plan", "readme", "agents", "todo"]
+
+[lints]
+code_comments = "ban"
+max_module_lines = 350
+max_complexity = 10
+skip = ["worktrees", ".venv", ".ruff_cache", ".mypy_cache", ".pytest_cache", "work", "specs", "out"]
+
+[context]
+max_root_lines = 120
+max_folder_lines = 80
+max_pack_lines = 600
+
+[hooks]
+stop_check = true
