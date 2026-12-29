@@ -1,8 +1,9 @@
 from pathlib import Path
 
-from gateway.llm import Provider
+from gateway.ports import Provider
 from kernel.models import OcrLine
 
+FRAME_PROMPT_VERSION = "frame-v1"
 FRAME_PROMPT = (
     "Read this video frame for a researcher. "
     "If the frame shows a slide, a graphic, a table, a chart, a diagram, code "

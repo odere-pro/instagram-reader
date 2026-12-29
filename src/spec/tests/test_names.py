@@ -72,6 +72,15 @@ def test_a_name_that_an_entity_holds_is_not_left_out():
         assert left_out([entity], RICE) == []
 
 
+@pytest.mark.parametrize(
+    ("kind", "name"), [("organization", "Zento"), ("place", "Paris"), ("product", "Zento")]
+)
+def test_an_entity_with_a_part_of_a_longer_name_does_not_hold_it(kind, name):
+    evidence = pack("Meet the Zento Lamp and the Paris Table.")
+    entity = ent(type=kind, name=name, confidence="high", source_tag="[CAPTION]")
+    assert left_out([entity], evidence) == ["Zento Lamp", "Paris Table"]
+
+
 def test_an_entity_that_is_only_some_letters_of_the_name_does_not_hold_it():
     labs = pack("A new lamp by Brindle Labs.")
     letters = ent(type="concept", name="Lab", confidence="high", source_tag="[CAPTION]")

@@ -23,9 +23,18 @@ max_folder_lines = 80
 max_pack_lines = 600
 
 [regcheck]
+regulations = "docs/regulations.yaml"
+requirements = "docs/spec.md"
+readme = "README.md"
+profile = "docs/regulation-profile.yaml"
+answers = "docs/reg-review.md"
+app_src = "src"
 gateway_factory = "src/gateway/llm.py"
 models = "evals/models.yaml"
-eval_dir = "{app}/evals"
+models_loader = "devkit_regcheck.models_file:load_models"
+eval_dir = "evals/reel2spec/eval"
+output_schema = "src/kernel/models.py"
+audit_call = "Recorded("
 allowed_hosts = [
   "localhost",
   "127.0.0.1",
@@ -37,3 +46,11 @@ allowed_hosts = [
 
 [hooks]
 stop_check = true
+
+[verify]
+python = ["make lint", "make lint-code", "make lint-size", "make lint-layers", "make type", "uv run pytest -q --no-cov"]
+test = ["make lint-tests"]
+markdown = ["make lint-style", "make lint-links", "make lint-frontmatter", "make lint-context"]
+skill = ["make lint-structure"]
+data = ["make lint-pii"]
+full = "make check"

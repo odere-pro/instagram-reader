@@ -1,19 +1,6 @@
-import os
-import sys
-from pathlib import Path
+import pytest
 
-EVALKIT = Path(
-    os.environ.get(
-        "EVALKIT",
-        Path.home() / ".claude/plugins/cache/agentic-dev-kit/eval-kit/0.4.0/src",
-    )
-)
-if EVALKIT.is_dir() and str(EVALKIT) not in sys.path:
-    sys.path.append(str(EVALKIT))
-
-import pytest  # noqa: E402
-
-from config import settings as config  # noqa: E402
+from config import settings as config
 
 
 @pytest.fixture(autouse=True)

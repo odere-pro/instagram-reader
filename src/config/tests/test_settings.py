@@ -284,3 +284,25 @@ def test_key_source_names_the_place_and_never_the_value(tmp_path: Path) -> None:
     assert key_source({"OPENROUTER_API_KEY": "k-shell-2"}, path) == "environment"
     assert key_source({}, path) == ".env"
     assert key_source({}, tmp_path / "gone.env") == ""
+
+
+@pytest.mark.req("RS-19")
+@pytest.mark.parametrize("name", ["OPENROUTER_API_KEY", "REEL2SPEC_COOKIES"])
+def test_an_error_of_the_settings_shows_no_value(tmp_path, name) -> None:
+    path = tmp_path / "reel2spec.toml"
+    path.write_text('openrouter_model = "fake/router-1"\n')
+    with pytest.raises(ValueError) as caught:
+        load_settings(path, env={name: "synthetic-value-0000"}, env_file=tmp_path / "none")
+    assert "whisper_model" in str(caught.value)
+    assert "0000" not in str(caught.value)
+
+
+@pytest.mark.parametrize("name", ["work_dir", "specs_dir", "log_dir"])
+def test_a_home_mark_in_each_folder_is_opened(tmp_path: Path, monkeypatch, name: str) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    settings = load_settings(write(tmp_path, f'{name} = "~/here"\n'), env={})
+    assert getattr(settings, name) == tmp_path / "here"
+
+
+def test_an_empty_cookies_path_is_not_set(tmp_path: Path) -> None:
+    assert load_settings(write(tmp_path, 'cookies_path = ""\n'), env={}).cookies_path is None

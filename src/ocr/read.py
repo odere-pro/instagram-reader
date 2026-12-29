@@ -25,9 +25,17 @@ WORDS = re.compile(r"\w+")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 ONE_LETTER = re.compile(r"(?<![^\W_])[^\W\d_](?![^\W_])")
 MONEY = "$\u20ac\u00a3\u20b4"
-SIGN = re.compile(rf"(?<=[^\W_])[#+%{MONEY}]+|(?<=\d)\s+[%{MONEY}]|[#{MONEY}](?=[^\W_])")
-SPOKEN = re.compile(rf"[{MONEY}]?\w+(?:[#%{MONEY}]|\++)?")
-FULL_SLIDE = 4
+MINUS = "\u2212\u2013-"
+SIGN = re.compile(
+    rf"(?<=[^\W_])[#+%{MONEY}]+|(?<=\d)\s+[%{MONEY}]|[#{MONEY}](?=\s*[^\W_])"
+    rf"|(?<![^\W_])[+{MINUS}](?=[{MONEY}]?\d)|[<>\u2264\u2265](?=\s*\d)"
+)
+SPOKEN = re.compile(
+    rf"(?:(?<![^\W_])[{MINUS}](?=[{MONEY}]?\d))?[{MONEY}]?"
+    rf"\w+(?:(?<=\d)[.,:/{MINUS}]\d\w*)*(?:[#%{MONEY}]|\++)?"
+)
+SHORT_WORD = 3
+CARD_TITLE_WORDS = 3
 ENGINE_MODULES = (
     "onnxruntime.capi.onnxruntime_pybind11_state",
     "rapidocr_onnxruntime.utils.infer_engine",
@@ -48,7 +56,7 @@ def plain(text: str) -> str:
 
 
 def _signs(text: str) -> list[str]:
-    return [sign.strip() for sign in SIGN.findall(text)]
+    return ["-" if sign in MINUS else sign for sign in map(str.strip, SIGN.findall(text))]
 
 
 def _is_noise(text: str) -> bool:
@@ -164,6 +172,12 @@ def _adds_a_call(rows: list[Row], later: list[Row], is_card: Callable[[str], boo
     return any(key not in keys and is_card(text) for key, text, _ in later)
 
 
+def _is_card_title(rows: list[Row]) -> bool:
+    if len(rows) != 1 or any(letter.isdigit() for letter in rows[0][1]):
+        return False
+    return len(WORDS.findall(rows[0][1])) <= CARD_TITLE_WORDS
+
+
 def _scrolls(rows: list[Row], later: list[Row]) -> bool:
     lost = [
         place
@@ -174,11 +188,12 @@ def _scrolls(rows: list[Row], later: list[Row]) -> bool:
     moves = [(at, at - places[key]) for at, (key, _, _) in enumerate(rows) if key in places]
     up = [at for at, move in moves if move > 0]
     down = [at for at, move in moves if move < 0]
+    moved = len(up) + len(down)
     if not lost:
         return False
-    if len(up) > SCROLL_SHARE * len(moves):
+    if len(up) > SCROLL_SHARE * moved:
         return lost[0] < up[0]
-    return len(down) > SCROLL_SHARE * len(moves) and lost[-1] > down[-1]
+    return len(down) > SCROLL_SHARE * moved and lost[-1] > down[-1]
 
 
 def _uncovered(
@@ -190,7 +205,7 @@ def _uncovered(
             return False
         if _scrolls(rows, kept[index + 1][1]):
             return False
-        content = len(rows) >= FULL_SLIDE or not in_end_part(number, frame_count)
+        content = not (in_end_part(number, frame_count) and _is_card_title(rows))
         return not (content and _adds_a_call(rows, kept[index + 1][1], is_card))
 
     return [pair for index, pair in enumerate(kept) if not is_covered(index)]
@@ -207,6 +222,22 @@ def _alike(key: str, other: str) -> bool:
     return key == other or SequenceMatcher(None, key, other).ratio() >= SAME_TEXT
 
 
+def _one_letter_off(word: str, other: str) -> bool:
+    short, whole = sorted((word, other), key=len)
+    if len(short) <= SHORT_WORD or len(whole) - len(short) > 1:
+        return False
+    pairs = enumerate(zip(short, whole, strict=False))
+    start = next((place for place, (one, two) in pairs if one != two), len(short))
+    return short[start + (len(short) == len(whole)) :] == whole[start + 1 :]
+
+
+def _same_words(text: str, other: str) -> bool:
+    words, others = WORDS.findall(text.lower()), WORDS.findall(other.lower())
+    blocks = SequenceMatcher(None, words, others, autojunk=False).get_opcodes()
+    changed = [("".join(words[a:b]), "".join(others[c:d])) for _, a, b, c, d in blocks]
+    return all(one == two or _one_letter_off(one, two) for one, two in changed)
+
+
 def _same_text(text: str, other: str) -> bool:
     if NUMBER.findall(text) != NUMBER.findall(other) or _signs(text) != _signs(other):
         return False
@@ -214,7 +245,7 @@ def _same_text(text: str, other: str) -> bool:
     if key == other_key:
         return True
     letters, other_letters = (ONE_LETTER.findall(value.lower()) for value in (text, other))
-    return letters == other_letters and _alike(key, other_key)
+    return letters == other_letters and _alike(key, other_key) and _same_words(text, other)
 
 
 def no_card(text: str) -> bool:

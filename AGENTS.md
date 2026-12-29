@@ -27,6 +27,7 @@ url → fetch → media → transcribe + ocr + vision → evidence → visuals �
 | `docs/delivery/design/` | One design card for each task |
 | `docs/examples.md` | Good and bad examples of the output |
 | `docs/adr/` | The decision records, each with its Enforcement table |
+| `docs/regulations.yaml` | The regulations that the owner declared. `make regcheck` checks them |
 | `docs/patterns.md` | The design patterns, each with its code ref and its gate |
 | `docs/retro/` | The retrospective records |
 | `docs/research/` | The research file that shows the gap |

@@ -107,3 +107,9 @@ def test_an_infographic_on_most_frames_is_chosen_beside_a_second_one():
 def test_the_limit_counts_the_infographic_of_the_headers():
     others = [[f"w{screen}x{n}" for n in range(8)] for screen in range(MAX_SCENES)]
     assert len(chosen([*[GRAPH] * 40, *others])) == MAX_SCENES
+
+
+@pytest.mark.req("RS-36")
+def test_an_infographic_that_builds_up_over_the_whole_reel_is_chosen():
+    names = ["Goal", "Builder", "Model", "Gate", "Tools", "Verify"]
+    assert chosen([names[:3]] * 7 + [names[:4], names[:5], names]) == [10]

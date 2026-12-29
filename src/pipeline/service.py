@@ -20,14 +20,16 @@ from kernel.models import (
 from media.ffmpeg import extract_audio, extract_frames, probe_duration
 from ocr.read import read_frames, without_subtitles
 from ocr.scenes import infographic_frames
-from pipeline.files import save_images, write_files
+from pipeline.files import image_names, write_files
 from render.markdown import render_markdown
 from spec.clean import plain
 from spec.extract import extract_spec
 from spec.ground import check_spec, ground_spec, source_use
+from spec.orders import without_order_rows, without_orders
 from spec.prompt import PROMPT_VERSION
+from spec.proof import proof_text
 from transcribe.whisper import transcribe
-from vision.frames import choose_frames, describe_frames
+from vision.frames import FRAME_PROMPT_VERSION, choose_frames, describe_frames
 from visuals.check import without_rankings
 from visuals.draw import draw_visuals
 from visuals.prompt import VISUAL_PROMPT_VERSION
@@ -140,8 +142,13 @@ def run(
         include_comments=include_comments,
         frame_numbers=numbers,
     )
-    scenes = steps.infographic_frames(frames, is_card=is_card)
-    visuals, notes_of_drawings = steps.draw_visuals(frames, scenes, evidence, provider)
+    scenes = {
+        number: without_order_rows(text)
+        for number, text in steps.infographic_frames(frames, is_card=is_card).items()
+    }
+    visuals, notes_of_drawings = steps.draw_visuals(
+        frames, scenes, without_orders(evidence), provider
+    )
     progress.finish(f"{len(visuals)} infographics")
     progress.start("Write the spec")
     spec = steps.extract_spec(evidence, provider)
@@ -165,12 +172,14 @@ def run(
         duration_s=info.duration_s,
         prompt_version=PROMPT_VERSION,
         visual_prompt_version=VISUAL_PROMPT_VERSION,
+        frame_prompt_version=FRAME_PROMPT_VERSION,
         models=provider.models,
         degraded=provider.degraded,
         segments=len(transcript.segments),
         frames=len(frames),
         ocr_lines=len(in_pack),
         ocr_unique_lines=len({plain(line.text) for line in in_pack}),
+        written_by="ai",
         **source_use(spec, evidence),
         subtitle_lines_dropped=subtitles,
         promotion_lines_dropped=evidence.promotion_dropped + card_lines,
@@ -178,6 +187,7 @@ def run(
     stats = {
         "prompt_version": meta.prompt_version,
         "visual_prompt_version": meta.visual_prompt_version,
+        "frame_prompt_version": meta.frame_prompt_version,
         "schema_version": SCHEMA_VERSION,
         "models": ", ".join(meta.models),
         "segments": meta.segments,
@@ -191,12 +201,14 @@ def run(
         "subtitle_lines_dropped": meta.subtitle_lines_dropped,
         "promotion_lines_dropped": meta.promotion_lines_dropped,
     }
-    visuals = save_images(visuals, frames, settings.specs_dir, info.id)
+    visuals = image_names(visuals, info.id)
     markdown = steps.render_markdown(spec, info, stats, findings, visuals)
     spec_file = SpecFile(
         schema_version=SCHEMA_VERSION, meta=meta, spec=spec, visuals=visuals, findings=findings
     )
-    target = write_files(spec_file, markdown, evidence.text, settings.specs_dir)
+    target = write_files(
+        spec_file, markdown, proof_text(spec, evidence), settings.specs_dir, frames
+    )
     progress.finish(
         f"{len(spec.insights)} insights, {len(spec.flow)} flow stages, "
         f"{len(spec.facts)} facts, {len(spec.entities)} entities, "

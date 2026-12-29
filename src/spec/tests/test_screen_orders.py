@@ -6,7 +6,7 @@ from kernel.models import Evidence
 from spec.extract import extract_spec
 from spec.fakes import FakeProvider, make_spec
 from spec.ground import ground_spec
-from spec.orders import is_screen_order, order_tags, without_orders
+from spec.orders import is_screen_order, order_tags, without_order_rows, without_orders
 
 pytestmark = pytest.mark.req("RS-42")
 
@@ -79,6 +79,11 @@ def test_the_other_row_of_the_frame_and_its_tag_stay():
 
 def test_the_tag_of_a_frame_with_an_order_only_goes():
     assert without_orders(pack(ORDER)).tags == ["[CAPTION]", "[OCR f1]"]
+
+
+def test_the_labels_of_a_frame_lose_the_order_and_keep_each_other_row():
+    assert without_order_rows(f"Zento Lamp\n{ORDER}\n45 dollars") == "Zento Lamp\n45 dollars"
+    assert without_order_rows(ORDER) == ""
 
 
 def test_a_finding_names_the_screen_line_that_was_left_out():

@@ -5,7 +5,8 @@ import pytest
 from cli.fakes import LOG_PATH, SECOND, SPEC, URL, Recorder, boom, fixed
 from cli.main import main
 from gateway.fakes import FakeProvider
-from gateway.llm import FallbackProvider, ProviderError, status_error
+from gateway.llm import FallbackProvider
+from gateway.openrouter import ProviderError, status_error
 from kernel.models import Segment
 
 pytestmark = pytest.mark.req("RS-19")

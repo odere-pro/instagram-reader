@@ -20,12 +20,15 @@ from visuals.repeat import (
     on_page,
     part_of,
     repeats,
+    replaces,
     same_page,
     tells,
+    with_lost_texts,
 )
 
 ATTEMPTS = 3
 COVERED_SHARE = 0.5
+LAST_VERSION = "The table '{}' changes in the Reel: the last version is shown"
 BAD_ANSWER = "The model gave no valid drawing of frame {}: see the screenshot"
 
 
@@ -49,7 +52,8 @@ def _with_seen_arrows(
     if chain.drawing is None or not is_plain_chain(chain.drawing):
         return chain
     drawing, notes = seen_arrows(chain.drawing, image, provider)
-    made = checked(drawing, evidence)[0] if notes else drawing
+    screenshot = Drawing(kind="picture", title=drawing.title)
+    made = (checked(drawing, evidence)[0] or screenshot) if notes else drawing
     return replace(chain, drawing=made, findings=[*chain.findings, *notes])
 
 
@@ -137,6 +141,9 @@ def _answers(
 def _scrolled(first: Answer, later: Answer) -> Answer | None:
     if first.drawing is None or later.drawing is None:
         return None
+    if replaces(later.drawing, first.drawing):
+        note = LAST_VERSION.format(later.drawing.title)
+        return replace(later, findings=[*later.findings, note])
     if not continues(first.drawing, later.drawing):
         return None
     return replace(
@@ -159,11 +166,20 @@ def _one_table(answers: list[Answer]) -> list[Answer]:
     return made
 
 
+def _whole(answer: Answer, dropped: list[Answer]) -> Drawing | None:
+    drawing = answer.drawing
+    for other in reversed(dropped):
+        if drawing is not None and other.drawing is not None and _shown_by(answer, other):
+            drawing = with_lost_texts(drawing, other.drawing)
+    return drawing
+
+
 def draw_visuals(
     frames: list[Path], texts: dict[int, str], evidence: Evidence, provider: Provider
 ) -> tuple[list[Visual], list[str]]:
     answers = _one_table(_answers(frames, texts, evidence, provider))
     shown = [answer for answer in answers if answer.drawing is not None or answer.bad]
     kept = [answer for answer in shown if not _repeated(answer, shown)]
-    visuals = [Visual(frame=made.number, image="", drawing=made.drawing) for made in kept]
+    dropped = [answer for answer in shown if answer not in kept]
+    visuals = [Visual(frame=made.number, image="", drawing=_whole(made, dropped)) for made in kept]
     return visuals, [note for made in kept for note in made.findings]

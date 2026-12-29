@@ -17,7 +17,7 @@ timestamp: 2026-12-21T00:00:00Z
 
 ## Context
 
-The first build put all code in one flat package, `src/reel2spec/`, with 20 modules. The tests were in a root `tests/` folder. No folder had an `AGENTS.md` or a `TODO.md`. No gate checked the layout, so the flat layout stayed. The retrospective is in `docs/retro/2026-12-21-structure-drift.md`.
+The first build put all code in one flat package, `reel2spec` in `src/`, with 20 modules. The tests were in a root `tests/` folder. No folder had an `AGENTS.md` or a `TODO.md`. No gate checked the layout, so the flat layout stayed. The retrospective is in `docs/retro/2026-12-21-structure-drift.md`.
 
 ## Options
 

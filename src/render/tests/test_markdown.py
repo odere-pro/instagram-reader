@@ -30,6 +30,11 @@ def test_eighteen_headings_in_order_once() -> None:
     assert headings(md) == HEADINGS
 
 
+def test_the_first_line_says_that_a_model_wrote_the_spec() -> None:
+    first = rendered(make_spec()).split("## 1.")[0]
+    assert "An AI model wrote this spec." in first
+
+
 def test_empty_lists_render_none_and_keep_headings() -> None:
     spec = make_spec(
         entities=[],

@@ -1,45 +1,26 @@
-import base64
-import mimetypes
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Protocol
 
-import httpx
 import ollama
 
 from config.settings import MAX_OUTPUT_TOKENS, Settings
+from gateway.openrouter import OpenRouterProvider, ProviderError, elapsed_ms
 from gateway.ports import LlmResult, Provider
 from gateway.runlog import LOG
 from gateway.shape import CutAnswer, FullContext, fits, says_too_long
-from gateway.transport import MODEL_ERRORS, ResponseError
+from gateway.transport import HttpError
 
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 RUNAWAY_SPACES = 64
 REPEAT_TAIL = 240
 REPEAT_UNIT = 40
-
-
-STATUS_REASONS = {
-    401: "the key is not valid",
-    402: "the account has no credit",
-    403: "the key has no access to the model",
-    404: "the model is not found",
-    429: "the rate limit is reached",
-}
+LIST_TIMEOUT_S = 10.0
 LASTING_STATUSES = frozenset({401, 402, 403, 404})
-FINISH_REASONS = {
-    "error": "OpenRouter stopped with an error",
-    "length": "OpenRouter cut the answer at the token limit",
-    "content_filter": "OpenRouter held the answer back",
-}
-
-
-class ProviderError(RuntimeError):
-    def __init__(self, message: str, status: int | None = None) -> None:
-        super().__init__(message)
-        self.status = status
+ResponseError = ollama.ResponseError
+RequestError = ollama.RequestError
+MODEL_ERRORS = (HttpError, ResponseError, RequestError, OSError)
 
 
 class MissingKey(Exception):
@@ -49,120 +30,39 @@ class MissingKey(Exception):
 PRIMARY_ERRORS = (*MODEL_ERRORS, ProviderError, RuntimeError, LookupError, ValueError, TypeError)
 
 
-def status_error(status: int) -> ProviderError:
-    reason = STATUS_REASONS.get(status) or ("the provider has an error" if status >= 500 else "")
-    text = f"OpenRouter status {status}: {reason}" if reason else f"OpenRouter status {status}"
-    return ProviderError(text, status)
+def local_client(timeout: float | None = None) -> ollama.Client:
+    return ollama.Client(timeout=timeout)
 
 
-def data_url(path: Path) -> str:
-    mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
-    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+def model_context(name: str) -> int:
+    info = local_client(LIST_TIMEOUT_S).show(name).modelinfo or {}
+    sizes = [value for key, value in info.items() if key.endswith(".context_length")]
+    return int(sizes[0]) if sizes else 0
 
 
-def each_field_required(schema: dict) -> bool:
-    parts = [schema, *schema.get("$defs", {}).values()]
-    return all(set(part.get("properties", {})) <= set(part.get("required", [])) for part in parts)
+def pulled_models() -> list[str]:
+    return [model.model or "" for model in local_client(LIST_TIMEOUT_S).list().models]
 
 
-def elapsed_ms(start: float) -> int:
-    return int((time.perf_counter() - start) * 1000)
-
-
-def whole_text(choice: dict) -> str:
-    fault = FINISH_REASONS.get(choice.get("finish_reason") or "")
-    if fault:
-        raise ProviderError(fault)
-    text = choice["message"]["content"]
-    if not isinstance(text, str):
-        raise TypeError(type(text).__name__)
-    if not text.strip():
-        raise ProviderError("OpenRouter gave an empty answer")
-    return text
-
-
-class OpenRouterProvider:
-    def __init__(
-        self,
-        model: str,
-        api_key: str,
-        transport: httpx.BaseTransport | None = None,
-    ) -> None:
-        self.model = model
-        self._api_key = api_key
-        self._transport = transport
-
-    def __repr__(self) -> str:
-        return f"OpenRouterProvider(model={self.model!r})"
-
-    def complete(
-        self,
-        prompt: str,
-        schema: dict | None = None,
-        images: Sequence[Path] = (),
-    ) -> LlmResult:
-        content: list[dict] = [{"type": "text", "text": prompt}]
-        content += [
-            {"type": "image_url", "image_url": {"url": data_url(Path(image))}}
-            for image in images
-        ]
-        body: dict = {
-            "model": self.model,
-            "temperature": 0,
-            "max_tokens": MAX_OUTPUT_TOKENS,
-            "messages": [{"role": "user", "content": content}],
-        }
-        if schema is not None:
-            body["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "response",
-                    "strict": each_field_required(schema),
-                    "schema": schema,
-                },
-            }
-        start = time.perf_counter()
-        try:
-            with httpx.Client(transport=self._transport, timeout=120) as client:
-                response = client.post(
-                    OPENROUTER_URL,
-                    json=body,
-                    headers={"Authorization": f"Bearer {self._api_key}"},
-                )
-        except httpx.TimeoutException:
-            raise ProviderError("OpenRouter did not answer in time") from None
-        except httpx.ConnectError:
-            raise ProviderError("OpenRouter cannot be reached") from None
-        except httpx.HTTPError as error:
-            raise ProviderError(
-                f"OpenRouter request failed: {type(error).__name__}"
-            ) from None
-        if not 200 <= response.status_code < 300:
-            raise status_error(response.status_code)
-        try:
-            data = response.json()
-            usage = data.get("usage") or {}
-            return LlmResult(
-                text=whole_text(data["choices"][0]),
-                model=self.model,
-                input_tokens=int(usage.get("prompt_tokens") or 0),
-                output_tokens=int(usage.get("completion_tokens") or 0),
-                latency_ms=elapsed_ms(start),
-            )
-        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-            raise ProviderError("OpenRouter reply malformed") from None
-
-
-def is_repeat(text: str) -> bool:
+def repeat_size(text: str) -> int:
     tail = text[-REPEAT_TAIL:]
     if len(tail) < REPEAT_TAIL:
-        return False
-    return any(tail[size:] == tail[:-size] for size in range(1, REPEAT_UNIT + 1))
+        return 0
+    sizes = range(1, REPEAT_UNIT + 1)
+    return next((size for size in sizes if tail[size:] == tail[:-size]), 0)
 
 
 def is_runaway(text: str) -> bool:
     tail = text[-RUNAWAY_SPACES:]
-    return (len(tail) == RUNAWAY_SPACES and not tail.strip()) or is_repeat(text)
+    return (len(tail) == RUNAWAY_SPACES and not tail.strip()) or repeat_size(text) > 0
+
+
+def without_loop(text: str) -> str:
+    size = repeat_size(text)
+    end = len(text) - REPEAT_TAIL
+    while size and end > 0 and text[end - 1] == text[end - 1 + size]:
+        end -= 1
+    return (text[:end] if size else text).strip()
 
 
 class ChatClient(Protocol):
@@ -196,7 +96,7 @@ class OllamaProvider:
         schema: dict | None = None,
         images: Sequence[Path] = (),
     ) -> LlmResult:
-        client = self._client or ollama.Client(timeout=self._timeout_s)
+        client = self._client or local_client(timeout=self._timeout_s)
         message: dict = {"role": "user", "content": prompt}
         if images:
             message["images"] = [str(image) for image in images]
@@ -231,6 +131,9 @@ class OllamaProvider:
         fault = end_fault(tokens_in, tokens_out, cut, self.num_ctx)
         if fault is not None:
             raise self.noted(fault)
+        if schema is None and is_runaway(text):
+            LOG.warning("the local model repeats its text: the answer ends before the repeat")
+            text = without_loop(text)
         return LlmResult(text, self.model, tokens_in, tokens_out, elapsed_ms(start))
 
     def noted(self, fault: RuntimeError) -> RuntimeError:

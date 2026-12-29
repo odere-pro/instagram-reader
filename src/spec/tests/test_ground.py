@@ -114,6 +114,7 @@ def test_equal_facts_become_one():
 
 def test_items_follow_the_order_of_the_evidence():
     spec = make_spec(
+        one_line_summary="Pelu Editor runs on a laptop",
         entities=[
             ent(type="product", name="Zento Lamp", source_tag="[OCR f2]", confidence="high"),
             ent(type="product", name="Pelu Editor", source_tag="[CAPTION]", confidence="high"),

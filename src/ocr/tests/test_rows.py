@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,7 +17,7 @@ TOPICS = [
 PAGE = 10
 
 
-def read(screens: list[list[str]]) -> list[OcrLine]:
+def read(screens: list[list[str]], **options: Any) -> list[OcrLine]:
     def engine(path: str):
         cells = [
             ([[0, 40 * n], [90, 40 * n], [90, 40 * n + 20], [0, 40 * n + 20]], text, 0.9)
@@ -24,7 +25,7 @@ def read(screens: list[list[str]]) -> list[OcrLine]:
         ]
         return cells, None
 
-    return read_frames([Path(f"{n}.jpg") for n in range(1, len(screens) + 1)], engine)
+    return read_frames([Path(f"{n}.jpg") for n in range(1, len(screens) + 1)], engine, **options)
 
 
 def texts(screens: list[list[str]]) -> list[str]:
@@ -108,3 +109,123 @@ def test_a_text_inside_a_spoken_word_is_no_subtitle(text: str, speech: str) -> N
 )
 def test_whole_spoken_words_are_a_subtitle(text: str, speech: str) -> None:
     assert dropped(text, speech)
+
+
+FIXED = ["Weekly report", "Overview"]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("US market share", "UK market share"),
+        ("Needs labels", "Needs no labels"),
+        ("Agents with tools", "Agents without tools"),
+        ("Do use this in production", "Do not use this in production"),
+        ("Secure mode", "Insecure mode"),
+        ("Supervised learning", "Unsupervised learning"),
+    ],
+)
+def test_a_later_text_with_another_word_stays(first: str, second: str) -> None:
+    for one, other in ((first, second), (second, first)):
+        assert texts([[*FIXED, one], [*FIXED, other]]) == [*FIXED, one, other]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("Growth +5%", "Growth -5%"),
+        ("Growth 5%", "Growth -5%"),
+        ("Growth 5%", "Growth \u22125%"),
+        ("Latency < 5 ms", "Latency > 5 ms"),
+        ("Score \u2264 5", "Score \u2265 5"),
+    ],
+)
+def test_a_later_text_with_another_leading_sign_stays(first: str, second: str) -> None:
+    assert texts([[*FIXED, first], [*FIXED, second]]) == [*FIXED, first, second]
+
+
+@pytest.mark.parametrize(
+    ("first", "misread"),
+    [
+        ("Policy Gate", "Polic Gate"),
+        ("Policy Gate", "PolicyGate"),
+        ("Context Builder", "ContextBuiIder"),
+        ("Growth \u22125%", "Growth -5%"),
+        ("3-5 days", "3 - 5 days"),
+    ],
+)
+def test_a_misread_text_is_still_a_repeat(first: str, misread: str) -> None:
+    assert texts([[*FIXED, first], [*FIXED, misread]]) == [*FIXED, first]
+
+
+@pytest.mark.parametrize("text", ["$ 9", "# 1", "\u20ac 5", "+5", "-5", "<5"])
+def test_a_character_after_a_sign_stays(text: str) -> None:
+    assert texts([[text]]) == [text]
+
+
+ITEMS = [
+    "Quarry", "Tunnel", "Orchid", "Glacier", "Pepper",
+    "Magnet", "Violin", "Saddle", "Kernel", "Walnut",
+]
+
+
+@pytest.mark.parametrize(
+    ("top", "bottom", "page"),
+    [
+        (["Models", "Search tools"], ["Home", "Settings"], 4),
+        (["Models", "Search tools"], [], 3),
+        (["Models"], ["Home", "Settings", "Profile", "Inbox"], 5),
+    ],
+)
+def test_a_list_that_scrolls_between_fixed_rows_keeps_each_row(
+    top: list[str], bottom: list[str], page: int
+) -> None:
+    starts = range(len(ITEMS) - page + 1)
+    screens = [[*top, *ITEMS[start : start + page], *bottom] for start in starts]
+    for order in (screens, screens[::-1]):
+        assert sorted(texts(order)) == sorted([*top, *ITEMS, *bottom])
+
+
+@pytest.mark.parametrize(
+    ("text", "speech"),
+    [
+        ("1.5 GB", "You need 15 GB of memory."),
+        ("$1.50", "It costs $150 today."),
+        ("-5%", "Sales grew 5% this year."),
+        ("3-5 days", "It takes 35 days."),
+        ("Orbix 3.5", "We run Orbix 35 here."),
+    ],
+)
+def test_a_text_with_another_number_than_the_speech_is_no_subtitle(
+    text: str, speech: str
+) -> None:
+    assert not dropped(text, speech)
+
+
+@pytest.mark.parametrize(
+    ("text", "speech"),
+    [
+        ("1.5 GB", "You need 1.5 GB of memory."),
+        ("version 3.", "This is version 3."),
+        ("a well-known tool", "It is a well known tool."),
+        ("1,000 users", "We have 1,000 users now."),
+    ],
+)
+def test_a_spoken_text_with_the_same_number_is_a_subtitle(text: str, speech: str) -> None:
+    assert dropped(text, speech)
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 4])
+def test_a_slide_near_the_end_stays_when_the_next_frame_adds_a_call(size: int) -> None:
+    slide = ["Orbix costs 9 dollars", "It runs offline", "It needs 8 GB", "It speaks Swedish"]
+    topics = [[f"Topic {word}", f"Point about {word}"] for word in TOPICS[:6]]
+    screens = [*topics, slide[:size], [*slide[:size], "Follow me for more"]]
+    lines = read(screens, is_card=lambda text: text.startswith("Follow"))
+    assert [line.text for line in lines if line.frame == 7] == slide[:size]
+
+
+def test_a_short_total_near_the_end_stays_when_the_next_frame_adds_a_call() -> None:
+    topics = [[f"Topic {word}", f"Point about {word}"] for word in TOPICS[:6]]
+    screens = [*topics, ["Total: $49"], ["Total: $49", "Follow me for more"]]
+    lines = read(screens, is_card=lambda text: text.startswith("Follow"))
+    assert [line.text for line in lines if line.frame == 7] == ["Total: $49"]

@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 
 EntityType = Literal[
     "person", "organization", "product", "place", "link", "concept", "protocol", "category"
@@ -239,6 +239,8 @@ class Meta(_Strict):
     duration_s: float
     prompt_version: str
     visual_prompt_version: str
+    frame_prompt_version: str = ""
+    written_by: Literal["ai"] = "ai"
     models: list[str]
     degraded: bool
     segments: int

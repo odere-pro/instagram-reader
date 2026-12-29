@@ -9,6 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 HIDDEN = "[hidden]"
+EXTRA_FIELD = "extra_forbidden"
 LOG = logging.getLogger("reel2spec")
 LOG.setLevel(logging.DEBUG)
 LOG.propagate = False
@@ -62,10 +63,15 @@ def run_log(
         handler.close()
 
 
+def shown_steps(loc: tuple[int | str, ...], kind: str) -> list[str]:
+    steps = [str(step) for step in loc]
+    return [*steps[:-1], HIDDEN] if kind == EXTRA_FIELD else steps
+
+
 def last_line(error: BaseException) -> str:
     if isinstance(error, ValidationError):
         parts = [
-            f"{'.'.join(str(step) for step in item['loc'])}: {item['type']}"
+            f"{'.'.join(shown_steps(item['loc'], item['type']))}: {item['type']}"
             for item in error.errors(include_input=False, include_url=False)
         ]
         return f"ValidationError: {error.error_count()} errors: {'; '.join(parts)}"

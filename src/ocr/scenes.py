@@ -120,6 +120,7 @@ def infographic_frames(
     headers = _headers(labels)
     cards = _card_frames(texts, headers, is_card)
     chosen = _rich_frames({number: keys - headers for number, keys in labels.items()}, cards)
+    chosen = chosen or _rich_frames(labels, cards)
     if not any(_same_scene(headers, labels[number]) for number in chosen):
         still = {number: keys & headers for number, keys in labels.items()}
         chosen = _largest(_rich_frames(still, cards) | chosen)

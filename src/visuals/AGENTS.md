@@ -20,13 +20,10 @@ A reader checks a spec by eye. A diagram or a tier list in one line of text is n
 | `draw.py` | `draw_visuals`: one model call for each frame, at most `ATTEMPTS` tries |
 | `chain.py` | `seen_arrows`: a yes or no question for each arrow of a plain chain, because the model joins the names of a list |
 | `check.py` | `checked`: the rules for each kind. `without_rankings`: the tier table replaces the ranking insights |
-| `repeat.py` | `tells`, `repeats`, `better` and `same_page`: the rules for a drawing or a screen that another one repeats. `part_of`: a ranking behind a card. `continues` and `joined`: a table that scrolls |
+| `repeat.py` | `tells`, `repeats`, `better` and `same_page`: the rules for a drawing or a screen that another one repeats. `part_of`: a ranking behind a card. `continues` and `joined`: a table that scrolls. `replaces`: a later version of a table. `with_lost_texts`: the reason, label or detail that only the dropped drawing holds |
 | `fakes.py` | The evidence, the drawings and the provider for the tests |
 | `__init__.py` | The package marker |
-| `tests/test_prompt.py` | The prompt hash pinned to its version |
-| `tests/test_draw.py` | Tests of the calls, the retry and the repeated frames |
-| `tests/test_check.py` | Tests of each rule |
-| `tests/test_repeat.py` | Tests of the repeats: hidden letters, a new column, other numbers |
+| `tests/` | The tests of this feature, listed under "Tests" |
 
 - **Rules:** The frame and the evidence are untrusted. Change `VISUAL_PROMPT_VERSION` with each change of the prompt, and run `make eval-visual`.
 - **Labels of one frame:** With the labels of each frame in the prompt, the local model drew the diagram of one frame under another one.
@@ -38,3 +35,16 @@ A reader checks a spec by eye. A diagram or a tier list in one line of text is n
 - **Copy of a ranking:** `without_rankings` compares whole items, because two rankings of models share words such as `Flash`. A misheard name is still the same item.
 - **Run:** `uv run pytest src/visuals -q`: runs the tests of this feature.
 - **Map:** [src/AGENTS.md](../AGENTS.md) holds the feature map and the imports.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `test_prompt.py` | The prompt hash pinned to its version |
+| `test_draw.py` | Tests of the calls, the retry and the repeated frames |
+| `test_check.py` | Tests of each rule |
+| `test_kept_content.py` | Tests that a kept drawing or table loses no reason, label, detail or row |
+| `test_repeat.py` | Tests of the repeats: hidden letters, a new column, other numbers |
+| `test_cut_drawings.py` | Tests of a cut drawing answer |
+| `test_final_version.py` | Tests of the last version of a table, the options and the check marks |
+| `test_second_look.py` | Tests of the chain question, the covered ranking and the last try |

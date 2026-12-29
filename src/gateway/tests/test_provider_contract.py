@@ -5,7 +5,8 @@ import httpx
 import pytest
 
 from gateway.fakes import FakeProvider
-from gateway.llm import OllamaProvider, OpenRouterProvider
+from gateway.llm import OllamaProvider
+from gateway.openrouter import OpenRouterProvider
 from gateway.ports import LlmResult, Provider
 
 pytestmark = pytest.mark.req("RS-25")

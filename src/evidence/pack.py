@@ -12,7 +12,7 @@ from evidence.promotion import (
 )
 from kernel.ending import in_end_part
 from kernel.models import Evidence, OcrLine, ReelInfo, Transcript
-from kernel.untrusted import one_line
+from kernel.untrusted import comment_key, one_line
 
 CARD_CALL = re.compile(r"\b[Cc]omment\s+(?:the\s+word\s+)?[\"'\u201c\u2018]?[A-Z]{3,}")
 
@@ -21,8 +21,8 @@ def useful_comments(comments: list[str], word: str) -> list[str]:
     seen: set[str] = set()
     kept: list[str] = []
     for comment in comments:
-        key = letters(comment)
-        if not key or key in seen or key == word:
+        key = comment_key(comment)
+        if not key or key in seen or letters(comment) == word:
             continue
         seen.add(key)
         kept.append(comment)

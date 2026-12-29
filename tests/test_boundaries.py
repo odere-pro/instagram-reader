@@ -12,6 +12,18 @@ pytestmark = pytest.mark.req("RS-25")
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 PORT_FEATURES = ["kernel", "gateway", "fetch", "media"]
+MODEL_CLIENTS = {
+    "anthropic",
+    "google.genai",
+    "groq",
+    "httpx",
+    "litellm",
+    "mistralai",
+    "ollama",
+    "openai",
+}
+ENVIRONMENT = {"environ", "environb", "getenv", "getenvb"}
+LOADERS = {"import_module", "__import__"}
 MODEL_KEYS = ("openrouter_model", "ollama_model", "whisper_model")
 
 
@@ -24,14 +36,74 @@ def code_files(skip: tuple[str, ...] = ()) -> list[Path]:
     )
 
 
-def imported_roots(path: Path) -> set[str]:
-    roots: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text())):
+def loaded_name(node: ast.Call) -> str:
+    called = getattr(node.func, "attr", getattr(node.func, "id", ""))
+    first = node.args[0] if node.args else None
+    text = first.value if isinstance(first, ast.Constant) else ""
+    return text if called in LOADERS and isinstance(text, str) else ""
+
+
+def imported_modules(code: str) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(code)):
         if isinstance(node, ast.Import):
-            roots.update(alias.name.split(".")[0] for alias in node.names)
+            names.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            roots.add(node.module.split(".")[0])
-    return roots
+            names.update({node.module, *(f"{node.module}.{alias.name}" for alias in node.names)})
+        elif isinstance(node, ast.Call):
+            names.add(loaded_name(node))
+    return names
+
+
+def model_clients(code: str) -> set[str]:
+    names = imported_modules(code)
+    return {
+        client
+        for client in MODEL_CLIENTS
+        if any(name == client or name.startswith(f"{client}.") for name in names)
+    }
+
+
+def reads_environment(code: str) -> bool:
+    used = {
+        getattr(node, "attr", getattr(node, "id", "")) for node in ast.walk(ast.parse(code))
+    }
+    imported = {name.removeprefix("os.") for name in imported_modules(code)}
+    return bool(ENVIRONMENT & (used | imported))
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import ollama",
+        "from ollama import Client",
+        "import importlib\nimportlib.import_module('ollama')",
+        "from importlib import import_module\nimport_module('openai.types')",
+        "__import__('httpx')",
+        "from google import genai",
+        "from anthropic import Anthropic",
+    ],
+)
+def test_each_way_to_load_a_model_client_is_seen(code: str) -> None:
+    assert model_clients(code)
+
+
+@pytest.mark.parametrize("code", ["import google.auth", "from gateway import llm", "x = 'ollama'"])
+def test_another_import_is_no_model_client(code: str) -> None:
+    assert not model_clients(code)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import os\nos.environ['A']",
+        "from os import environ",
+        "from os import getenv as read",
+        "import os as system\nsystem.getenv('A')",
+    ],
+)
+def test_each_way_to_read_the_environment_is_seen(code: str) -> None:
+    assert reads_environment(code)
 
 
 def port_classes(feature: str) -> list[type]:
@@ -81,11 +153,11 @@ def test_each_fake_satisfies_its_port(port: type, fake: object) -> None:
     assert isinstance(fake, port)
 
 
-def test_only_gateway_imports_httpx_or_ollama() -> None:
+def test_only_gateway_imports_a_model_client() -> None:
     offenders = [
         str(path.relative_to(ROOT))
         for path in code_files(skip=("gateway",))
-        if imported_roots(path) & {"httpx", "ollama"}
+        if model_clients(path.read_text())
     ]
     assert offenders == []
 
@@ -94,7 +166,7 @@ def test_only_config_and_cli_read_the_environment() -> None:
     offenders = [
         str(path.relative_to(ROOT))
         for path in code_files(skip=("config", "cli"))
-        if "os.environ" in path.read_text() or "getenv" in path.read_text()
+        if reads_environment(path.read_text())
     ]
     assert offenders == []
 

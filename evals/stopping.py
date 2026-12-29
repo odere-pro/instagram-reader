@@ -4,7 +4,7 @@ from contextlib import closing
 from threading import Event
 from typing import Any
 
-import ollama
+from gateway.llm import local_client
 
 
 class TimeIsOver(RuntimeError):
@@ -21,7 +21,7 @@ class StoppingClient:
         self,
         stop: Event,
         limit_s: float,
-        connect: Callable[..., Any] = ollama.Client,
+        connect: Callable[..., Any] = local_client,
         now: Callable[[], float] = time.monotonic,
     ) -> None:
         self._stop = stop

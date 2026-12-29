@@ -5,7 +5,7 @@ from pathlib import Path
 HTTP_ONLY = "#HttpOnly_"
 FIELDS = 7
 FLAGS = ("TRUE", "FALSE")
-EXPIRES = re.compile(r"(?:\d+(?:\.\d+)?)?")
+EXPIRES = re.compile(r"(?:[0-9]+(?:\.[0-9]+)?)?")
 
 
 class BadCookies(Exception):

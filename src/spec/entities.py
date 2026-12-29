@@ -146,13 +146,16 @@ UNITS = (
     "|fps|px|[kmg]?hz|usd|eur|gbp|sek|uah|kr|dollars?|euros?"
     "|stars?|out of|inch|inches|ft|feet|[cmk]?m|[mk]?g|lbs?|oz|ml|lit(?:re|er)s?"
     "|kwh?|mah|watts?|volts?|mp|[mg]bps|mph|b|thousand|million|billion"
-    "|days?|weeks?|months?|years?"
+    "|days?|weeks?|months?|years?|[ap]m|[ap]\\.m"
 )
 NO_UNIT = (
-    rf"(?!\.?\d)(?![^\S\n]*-?(?:[%$€£★⭐°″]|(?:{UNITS})\b|/[^\S\n]*(?:5|10|100)(?![.\d])))"
+    rf"(?!\.?\d)(?![^\S\n]*-?(?:[%$€£★⭐°″]|(?:{UNITS})\b|/[^\S\n]*(?:5|10|100)(?![.\d])"
+    r"|(?:only|today|tomorrow|tonight|at\s+(?:noon|midnight|\d{1,2}))\b))"
 )
 NAME_START = r"(?<!\w)(?<!\w[.-])"
-DATE = re.compile(r"\d{1,2}\.\d{1,2}\.(?:19|20)\d\d")
+DATE = re.compile(
+    r"\d{1,2}\.\d{1,2}\.(?:19|20)\d\d|(?:0\d\.\d{1,2}|\d{1,2}\.0\d)\.\d\d"
+)
 NAME_VERSION = re.compile(VERSION + "$")
 
 

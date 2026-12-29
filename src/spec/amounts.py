@@ -1,6 +1,7 @@
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import lru_cache
 
 from kernel.models import Fact, Spec
@@ -8,6 +9,10 @@ from spec.match import holds
 
 NUMBER = r"(?:\d+(?:[.,]\d+)*|(?<![\d.,])[.,]\d+)"
 THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
+THOUSAND = (
+    r"(?:k|thousand|tusen|\u0442\u0438\u0441(?:\u044f\u0447(?:\u0430|\u0456)?)?)(?![^\W_])"
+)
+IN_THOUSANDS = re.compile(rf"\s*{THOUSAND}", re.IGNORECASE)
 CURRENCIES = {"$": "usd", "€": "eur", "£": "gbp", "₴": "uah"}
 UNIT_WORDS = {
     "ms": "ms millisecond milliseconds millisekund millisekunder мс мілісекунд",
@@ -29,7 +34,7 @@ UNIT_WORDS = {
 UNITS = {word: unit for unit, words in UNIT_WORDS.items() for word in words.split()}
 UNIT = "|".join(re.escape(word) for word in sorted(UNITS, key=len, reverse=True))
 AMOUNT = re.compile(
-    rf"(?:(?P<sign>[$€£₴])\s?)?(?P<number>{NUMBER})"
+    rf"(?:(?P<sign>[$€£₴])\s?)?(?P<number>{NUMBER}(?:[ \u00a0\u202f]?{THOUSAND}|(?!\d)))"
     rf"(?:[ \u00a0\u202f-]?(?P<unit>{UNIT})(?![^\W\d_]))?",
     re.IGNORECASE,
 )
@@ -45,7 +50,10 @@ class Amount:
 
 
 def exact(number: str) -> str:
-    plain = THOUSANDS.sub("", number).replace(",", ".")
+    digits = IN_THOUSANDS.sub("", number)
+    plain = THOUSANDS.sub("", digits).replace(",", ".")
+    if digits != number and plain.count(".") <= 1:
+        return f"{Decimal(plain) * 1000:f}".removesuffix(".0")
     return f"0{plain}" if plain.startswith(".") else plain
 
 
@@ -95,11 +103,14 @@ def holds_value(source: str, value: str) -> bool:
     if holds(source, value):
         return True
     found = amounts(value)
-    return len(found) == 1 and found[0].text == value.strip() and has_unit(source, found[0])
+    if len(found) != 1 or found[0].text != value.strip():
+        return False
+    is_other_form = IN_THOUSANDS.search(value) and found[0].number in stated_units(source)
+    return bool(is_other_form) or has_unit(source, found[0])
 
 
 def unit_differs(source: str, fact: Fact) -> bool:
-    given = amounts(f"{fact.value} {fact.unit}") if fact.unit.strip() else []
+    given = amounts(f"{fact.value} {fact.unit}".strip())
     return any(another_unit(source, amount) for amount in given)
 
 

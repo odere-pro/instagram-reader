@@ -110,7 +110,7 @@ forbidden_modules = ["config", "fetch", "media", "transcribe", "ocr", "gateway",
 name = "Core features never import pipeline, cli or a gateway adapter"
 type = "forbidden"
 source_modules = ["kernel", "evidence", "spec", "render", "ocr", "visuals"]
-forbidden_modules = ["pipeline", "cli", "gateway.llm", "gateway.transport", "gateway.runlog"]
+forbidden_modules = ["pipeline", "cli", "gateway.llm", "gateway.openrouter", "gateway.transport", "gateway.runlog"]
 
 [tool.mypy]
 python_version = "3.12"

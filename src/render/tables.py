@@ -5,12 +5,14 @@ NOT_STATED = "not stated in source"
 LINE_BREAK = "<br>"
 BACKTICKS = re.compile(r"`+")
 FENCE = re.compile(r"^(?:`{3,}(?=[^`]*$)|~{3,})")
+LINK_END = re.compile(r"\]([(\[:])")
 HEADING = re.compile(r"^(?=#{1,6}(?: |$))")
 
 
 def safe(text: str) -> str:
     line = " ".join(text.split())
-    return line.replace("<", "&lt;").replace(">", "&gt;").replace("![", "!\\[")
+    line = line.replace("<", "&lt;").replace(">", "&gt;").replace("![", "!\\[")
+    return LINK_END.sub(r"]\\\1", line)
 
 
 def opening(text: str) -> str:

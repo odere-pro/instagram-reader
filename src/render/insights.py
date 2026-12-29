@@ -1,23 +1,15 @@
 import re
 
 from kernel.models import Insight
-from kernel.tiers import TIER_NAME
+from kernel.tiers import TIER_NAME, are_options
 from render.tables import LINE_BREAK, bold, cell, opening, safe, table
 
 GROUP_KINDS = ("mapping", "comparison")
 RANK = re.compile(rf"^\s*{TIER_NAME}\s*:\s*(.*)$", re.IGNORECASE)
 RANK_ORDER = "SABCDEF"
 SIGNS = "+ -"
-OPTION = re.compile(r"^\s*[ABCDEF]\s*:", re.IGNORECASE)
-RANKING = re.compile(r"\b(?:tier|rank)", re.IGNORECASE)
 MIN_RANKS = 2
 STEP_NUMBER = re.compile(r"^\s*\d+[.)]\s+")
-
-
-def _are_options(insight: Insight) -> bool:
-    letters = "".join(detail.strip()[:1].upper() for detail in insight.details)
-    bare = all(OPTION.match(detail) for detail in insight.details)
-    return bare and RANK_ORDER[1:].startswith(letters) and not RANKING.search(insight.point)
 
 
 def _place(tier: str) -> tuple[int, int]:
@@ -27,7 +19,8 @@ def _place(tier: str) -> tuple[int, int]:
 def _ranks(insight: Insight) -> list[tuple[str, str]]:
     found = [RANK.match(detail) for detail in insight.details]
     ranks = [(f"{match[1].upper()}{match[2]}", match[3]) for match in found if match]
-    if len(ranks) < MIN_RANKS or len(ranks) < len(insight.details) or _are_options(insight):
+    is_ranking = not are_options(insight.point, insight.details)
+    if len(ranks) < MIN_RANKS or len(ranks) < len(insight.details) or not is_ranking:
         return []
     return sorted(ranks, key=lambda rank: _place(rank[0]))
 

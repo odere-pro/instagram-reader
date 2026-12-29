@@ -1,6 +1,6 @@
 import re
 
-CODE = r"[A-Za-z0-9_-]{5,}"
+CODE = r"[A-Za-z0-9_-]{5,64}"
 ID = re.compile(CODE)
 LINK = re.compile(
     r"(?:https?://)?(?:www\.|m\.)?instagram\.com/"

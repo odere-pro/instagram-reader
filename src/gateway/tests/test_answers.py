@@ -6,10 +6,9 @@ from gateway import llm
 from gateway.fakes import FakeProvider
 from gateway.llm import (
     FallbackProvider,
-    OpenRouterProvider,
-    ProviderError,
     build_provider,
 )
+from gateway.openrouter import OpenRouterProvider, ProviderError
 
 pytestmark = pytest.mark.req("RS-08")
 

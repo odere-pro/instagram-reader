@@ -21,11 +21,17 @@ The next steps need a wav file and a set of frames. One module owns the `ffmpeg`
 | `fakes.py` | `FakeRunner`: the fake of `Runner` |
 | `runner.py` | `SubprocessRunner`: the real `Runner`. The tool gets no standard input |
 | `__init__.py` | The package marker |
-| `tests/test_ffmpeg.py` | Tests with the real `ffmpeg` |
-| `tests/test_ffmpeg_runner.py` | Tests of `ffmpeg.py` with a fake runner |
-| `tests/test_runner_contract.py` | One contract test that runs on the fake and the real runner |
+| `tests/` | The tests of this feature, listed under "Tests" |
 
 - **Frame order:** `extract_frames` sorts by the number in the file name. `frame_1000.jpg` comes after `frame_999.jpg`.
 - **Rules:** A test never starts `ffmpeg`. Inject a fake runner.
 - **Run:** `uv run pytest src/media -q`: runs the tests of this feature.
 - **Map:** [src/AGENTS.md](../AGENTS.md) holds the feature map and the imports.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `test_ffmpeg.py` | Tests with the real `ffmpeg` |
+| `test_ffmpeg_runner.py` | Tests of `ffmpeg.py` with a fake runner |
+| `test_runner_contract.py` | One contract test that runs on the fake and the real runner |

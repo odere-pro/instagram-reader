@@ -1,7 +1,6 @@
-.PHONY: help spec spec-openrouter doctor test lint eval-ingest eval-visual audit eval-spec check lint-code lint-structure lint-frontmatter lint-context lint-style lint-size lint-tests lint-layers type
+.PHONY: help spec spec-openrouter doctor test lint eval-ingest eval-visual audit eval-spec check lint-code lint-structure lint-frontmatter lint-context lint-style lint-size lint-tests lint-layers lint-links lint-drift lint-pii privacy regcheck type
 .DEFAULT_GOAL := help
 
-EVALKIT ?= $(HOME)/.claude/plugins/cache/agentic-dev-kit/eval-kit/0.4.0/src
 RUNS ?= 3
 ARGS ?=
 REEL ?= $(URL)
@@ -30,6 +29,11 @@ help:
 	@printf '  %-16s %s\n' 'lint-size' 'Kit lint: 350 lines or fewer in each module'
 	@printf '  %-16s %s\n' 'lint-tests' 'Kit lint: test rules'
 	@printf '  %-16s %s\n' 'lint-layers' 'Import contracts of the layers'
+	@printf '  %-16s %s\n' 'lint-links' 'Kit lint: each link, path and command in the docs'
+	@printf '  %-16s %s\n' 'lint-drift' 'Kit lint: each cited line of the docs'
+	@printf '  %-16s %s\n' 'lint-pii' 'Kit scan: personal data outside the test fixtures'
+	@printf '  %-16s %s\n' 'privacy' 'Kit check: counts of personal data, secrets, hidden files and GDPR rules'
+	@printf '  %-16s %s\n' 'regcheck' 'Kit review of the regulations in docs/regulations.yaml'
 	@printf '  %-16s %s\n' 'type' 'Type check of src and evals with mypy'
 	@printf '\nExamples:\n'
 	@printf '    make spec REEL=<id>\n'
@@ -54,12 +58,13 @@ doctor:
 	uv run python -m cli.doctor
 
 test:
-	uv run pytest -q --cov-fail-under=98
+	uv run pytest -q --cov-fail-under=98 --cov-report=json:out/coverage.json
+	uv run python -m tests.module_coverage out/coverage.json
 
 lint:
 	uv run ruff check
 
-check: lint lint-code lint-structure lint-frontmatter lint-context lint-style lint-size lint-tests lint-layers type test
+check: lint lint-code lint-structure lint-frontmatter lint-context lint-style lint-size lint-tests lint-layers lint-links lint-drift lint-pii type test
 
 lint-code:
 	uv run python -m devkit_lints.lint_code
@@ -85,6 +90,21 @@ lint-tests:
 lint-layers:
 	uv run lint-imports
 
+lint-links:
+	uv run python -m devkit_lints.lint_links
+
+lint-drift:
+	uv run python -m devkit_lints.lint_drift
+
+lint-pii:
+	uv run python -m devkit_privacy.scan
+
+privacy:
+	uv run python -m devkit_privacy.check
+
+regcheck:
+	uv run python -m devkit_regcheck review --app .
+
 type:
 	uv run mypy src evals
 
@@ -98,4 +118,4 @@ audit:
 	uv run python -m evals.spec_audit
 
 eval-spec:
-	PYTHONPATH=$(EVALKIT):. uv run python -m devkit_evals.run --root evals --app reel2spec --task evals.task:run --scorer evals.scorers:score --models evals/models.yaml --runs $(RUNS) $(if $(CHAIN),--chain $(CHAIN)) $(if $(MODEL),--model $(MODEL))
+	PYTHONPATH=. uv run python -m devkit_evals.run --root evals --app reel2spec --task evals.task:run --scorer evals.scorers:score --models evals/models.yaml --runs $(RUNS) $(if $(CHAIN),--chain $(CHAIN)) $(if $(MODEL),--model $(MODEL))

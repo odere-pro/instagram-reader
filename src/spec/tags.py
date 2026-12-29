@@ -23,6 +23,10 @@ def tags_known(text: str, known: set[str]) -> bool:
     return all(tag in known for tag in cited_tags(text))
 
 
+def comment_items(spec: Spec) -> list[tuple[str, str]]:
+    return [(f"Comment note {n.text!r}", n.source_tag) for n in spec.comment_notes]
+
+
 def cited_items(spec: Spec) -> list[tuple[str, str]]:
     return [
         *((f"Insight {i.point!r}", i.source_tag) for i in spec.insights),
@@ -34,7 +38,7 @@ def cited_items(spec: Spec) -> list[tuple[str, str]]:
         *((f"Fact {f.name!r}", f.source_tag) for f in spec.facts),
         *((f"Entity {e.name!r}", e.source_tag) for e in spec.entities),
         *((f"Claim {c.claim!r}", c.source_tag) for c in spec.claims),
-        *((f"Comment note {n.text!r}", n.source_tag) for n in spec.comment_notes),
+        *comment_items(spec),
     ]
 
 

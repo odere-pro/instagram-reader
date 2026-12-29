@@ -1,7 +1,9 @@
 work/
 specs/
 out/
-cookies*.txt
+*cookies*.txt
+.DS_Store
+.build/
 .env
 .venv/
 __pycache__/
