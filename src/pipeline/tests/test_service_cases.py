@@ -105,12 +105,24 @@ def test_a_summary_that_names_a_lower_winner_gets_a_check(settings, run_dir) -> 
         Visual(frame=2, image="", drawing=Drawing(kind="chart", title="Bench", rows=rows))
     ]
     (run_dir / "f2.jpg").write_bytes(b"picture")
-    given = SPEC.model_copy(update={"one_line_summary": "Oak 5 outperforms Elm"})
+    claim = Claim(
+        claim="Oak 5 outperforms Elm when Pruned",
+        metric="gain",
+        baseline="Elm gain",
+        pass_threshold="+8.5",
+        how_to_verify="Compare the gains",
+        source_tag="[OCR f2]",
+    )
+    given = SPEC.model_copy(
+        update={"one_line_summary": "Oak 5 outperforms Elm", "claims": [claim]}
+    )
     steps = replace(steps_of(fake), extract_spec=lambda evidence, provider: given)
     run(URL, settings, run_dir, Recorded(Base()), Events(), steps=steps)
     made = SpecFile.model_validate_json((settings.specs_dir / "abc123.json").read_text())
     assert made.spec.one_line_summary == "Oak 5 outperforms Elm"
     assert any("Elm has the higher value in each of the 2 rows" in f for f in made.findings)
+    assert made.spec.claims[0].pass_threshold == "more than 68.0"
+    assert any("Changed the pass mark" in finding for finding in made.findings)
 
 
 @pytest.mark.req("RS-12")

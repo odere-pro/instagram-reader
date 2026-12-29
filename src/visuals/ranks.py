@@ -21,6 +21,10 @@ def _says(text: str, winner: str, loser: str) -> bool:
     return found is not None and not DENIED.search(found[1])
 
 
+def says_winner(text: str, winners: tuple[str, str], losers: tuple[str, str]) -> bool:
+    return any(_says(text, one, two) for one in set(winners) for two in set(losers))
+
+
 def _across(winner: list[Row], loser: list[Row]) -> str:
     pairs = [
         f"{name!r} ({value}) against {other!r} ({base})"
@@ -39,11 +43,7 @@ def _lower_winners(text: str, drawing: Drawing) -> dict[tuple[str, str], str]:
         base = dict(groups[loser])
         shared = [(value, base[name]) for name, value in groups[winner] if name in base]
         is_lower = bool(shared) and all(value < other for value, other in shared)
-        if is_lower and any(
-            _says(text, one, two)
-            for one in {winner, names[winner]}
-            for two in {loser, names[loser]}
-        ):
+        if is_lower and says_winner(text, (winner, names[winner]), (loser, names[loser])):
             found[winner, loser] = (
                 f"Check {text!r}: {loser} has the higher value in each of the {len(shared)} rows "
                 f"of the chart. {winner} is higher {_across(groups[winner], groups[loser])}"
