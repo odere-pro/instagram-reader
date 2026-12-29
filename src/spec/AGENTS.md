@@ -33,6 +33,7 @@ The spec step is the gap that this project fills. Code checks each field that th
 | `facts.py` | `ground_facts` and `ground_thresholds`: the check of each fact and each pass threshold. `without_cut_commands`: one fact for a command that the screen cuts. `grounds` gives the evidence text with no tag, no `[LANG]` line and no block tag |
 | `definitions.py` | `settled_terms`: one more model call for a definition that the on-screen text contradicts. `DEFINITION_NOTE` is its prompt |
 | `covered.py` | `whole_line`: the best left and right part of a line that a person covers. `repaired`: the check of the lines that the model completes |
+| `chains.py` | `with_chains`: the arrows of a frame note with a number of boxes that the model left out |
 | `support.py` | `support`: if a text holds an item as a whole, or each word of it in any ending |
 | `amounts.py` | `amount_findings`: a finding for each number of an insight, a step, an example or a claim that the evidence does not hold. `UNIT_WORDS` holds the forms of each unit |
 | `number_words.py` | `NUMBER_WORDS`: the English, Swedish and Ukrainian number words. `speech_in_digits` writes the speech with digits. The scorer of the spec eval reads the same table |
@@ -49,6 +50,7 @@ The spec step is the gap that this project fills. Code checks each field that th
 - **Another prompt for each try:** At temperature 0 the same prompt gives the same answer. From the second try, the retry note comes one more time for each try. The words stay the words of `prompt.py`. The prompt of tries 3 to 5 is longer, so the version is `spec-v21`. No run with a model shows yet how much this helps.
 - **Empty summary:** The local model gave no summary for a Reel that only shows one name. Since `spec-v22` the call that fills an empty list fills an empty summary too.
 - **Covered definition:** The speaker covered the word `system` in the frame that the vision model read. The spec then said that a harness is a model. Later frames showed the word, but no frame showed the whole sentence. Code finds the conflict and picks the best parts. A model call completes the cut words, because code cannot read a cut word. The local model guessed the covered words wrong, so the prompt forbids a guess and the text shows `…`.
+- **Arrows in a frame note:** The local model left out two arrows of a diagram that the frame note held. In 40 saved specs, `->` also marks a label (`User -> HTTPS -> App`), a list and a box behind a person. Only a chain with the stated number of boxes is sure.
 - **Offer in Swedish or Ukrainian:** `offers.py` holds the Swedish and Ukrainian words for `my`, for `free`, for the offer and for the call. A new language needs its words there.
 - **Any error of a later call:** `later_answer` catches each exception of the one call `provider.complete`. The port `Provider` names no error, and only `gateway` can import `httpx` or `ollama`. The log gets the name of the error, not its text.
 - **A unit in conflict:** `15` with the unit `GB` has no support when the evidence gives each `15` another known unit, such as `15 seconds`. A bare `15` or a unit that `UNIT_WORDS` does not hold is no conflict.
@@ -75,4 +77,4 @@ The spec step is the gap that this project fills. Code checks each field that th
 | `test_repair.py` | Tests of the tag repair and the build step rule | `test_cut_answers.py` | Tests of a cut answer |
 | `test_exact_numbers.py` | Tests of thousands, minus signs, number lists and vowel signs | `test_hidden_orders.py` | Tests of an order in a frame note, a cell or a wrapped row |
 | `test_proof.py` | Tests of the saved proof lines and of the versions of the main idea | `test_real_screen.py` | Tests of a cut command, a word in another form, a field name at the end of a text and the role of a stage as a definition |
-| `test_covered_text.py` | Tests of a definition that the on-screen text contradicts | | |
+| `test_covered_text.py` | Tests of a definition that the on-screen text contradicts | `test_chains.py` | Tests of the arrows that code adds from a frame note |

@@ -96,6 +96,23 @@ def test_a_gain_names_the_rows_of_the_chart_that_give_it(settings, run_dir) -> N
     assert any("the gain 13.0 compares" in finding for finding in made.findings)
 
 
+@pytest.mark.req("RS-36")
+def test_a_summary_that_names_a_lower_winner_gets_a_check(settings, run_dir) -> None:
+    rows = [["Oak 5", "Plain", "61.5"], ["", "Pruned", "70.0"]]
+    rows += [["Elm", "Plain", "68.0"], ["", "Pruned", "72.0"]]
+    fake = FakeSteps([], None)
+    fake.visuals = [
+        Visual(frame=2, image="", drawing=Drawing(kind="chart", title="Bench", rows=rows))
+    ]
+    (run_dir / "f2.jpg").write_bytes(b"picture")
+    given = SPEC.model_copy(update={"one_line_summary": "Oak 5 outperforms Elm"})
+    steps = replace(steps_of(fake), extract_spec=lambda evidence, provider: given)
+    run(URL, settings, run_dir, Recorded(Base()), Events(), steps=steps)
+    made = SpecFile.model_validate_json((settings.specs_dir / "abc123.json").read_text())
+    assert made.spec.one_line_summary == "Oak 5 outperforms Elm"
+    assert any("Elm has the higher value in each of the 2 rows" in f for f in made.findings)
+
+
 @pytest.mark.req("RS-12")
 def test_a_failed_render_keeps_the_earlier_spec_and_its_pictures(settings, run_dir) -> None:
     fake = FakeSteps([], None)

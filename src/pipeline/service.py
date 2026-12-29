@@ -34,6 +34,7 @@ from visuals.check import without_rankings
 from visuals.draw import draw_visuals
 from visuals.gains import explained_gains
 from visuals.prompt import VISUAL_PROMPT_VERSION
+from visuals.ranks import rank_findings
 
 FALLBACK_NOTE = "The fallback model answered"
 NO_REASON = "OpenRouter gave no answer"
@@ -159,6 +160,7 @@ def run(
     grounded = spec.insights
     insights, copies = without_rankings(grounded, drawings)
     claims, gains = explained_gains(spec.claims, drawings)
+    gains += rank_findings([spec.one_line_summary, *(c.claim for c in claims)], drawings)
     spec = spec.model_copy(update={"insights": insights, "claims": claims})
     dropped = about_kept(dropped, grounded, insights)
     checks = about_kept(checks, grounded, insights)

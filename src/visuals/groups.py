@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from decimal import Decimal
 
 from kernel.models import Drawing
@@ -88,3 +89,9 @@ def series(drawing: Drawing) -> Series:
         if value is not None and group and row[1].strip():
             made.setdefault(group, []).append((row[1], value))
     return made
+
+
+def short_names(drawings: list[Drawing]) -> dict[str, str]:
+    groups = dict.fromkeys(group for drawing in drawings for group in series(drawing))
+    first = Counter(group.split()[0] for group in groups)
+    return {group: name if first[name := group.split()[0]] == 1 else group for group in groups}

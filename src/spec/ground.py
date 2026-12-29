@@ -19,6 +19,7 @@ from spec.actions import (
     without_repeats,
 )
 from spec.amounts import amount_findings
+from spec.chains import with_chains
 from spec.clean import drop_placeholders
 from spec.entities import (
     merge_entities,
@@ -164,6 +165,8 @@ def ground_spec(spec: Spec, evidence: Evidence) -> tuple[Spec, list[str]]:
     figures = f"{spoken}\n{notes}"
     insights, insight_remarks = ground_insights(spec.insights, figures)
     flow, links, flow_remarks = ground_flow(spec.flow, spec.links, everything)
+    links, chain_remarks = with_chains(links, flow, own)
+    flow_remarks += chain_remarks
     terms, term_remarks = ground_terms(spec.terms, everything)
     terms = with_stage_roles(terms, [s for s in flow if support(everything, s.role)])
     orders = frozenset(normal_tag(tag) for tag in order_tags(evidence))

@@ -1,4 +1,3 @@
-from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import permutations
@@ -6,7 +5,7 @@ from itertools import permutations
 from kernel.models import Claim, Drawing
 from spec.amounts import amounts
 from spec.match import holds
-from visuals.groups import series
+from visuals.groups import series, short_names
 
 
 @dataclass(frozen=True)
@@ -35,16 +34,10 @@ def _values(drawings: list[Drawing]) -> set[Decimal]:
     return {v for d in drawings for values in series(d).values() for _, v in values}
 
 
-def _short_names(drawings: list[Drawing]) -> set[str]:
-    groups = {group for drawing in drawings for group in series(drawing)}
-    first = Counter(group.split()[0] for group in groups)
-    return {name if first[name := group.split()[0]] == 1 else group for group in groups}
-
-
 def _new_check(claim: Claim, gain: Gain, size: Decimal, drawings: list[Drawing]) -> str:
     told = " ".join((claim.claim, claim.baseline, claim.how_to_verify))
     own = claim.how_to_verify.strip().rstrip(".")
-    if own and sum(holds(told, name) for name in _short_names(drawings)) > 1:
+    if own and sum(holds(told, name) for name in short_names(drawings).values()) > 1:
         return f"{own}. The gain {size} compares {gain.text}"
     return f"Compare {gain.text}: the difference is {size}"
 
