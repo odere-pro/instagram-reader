@@ -19,8 +19,14 @@ One place reads the settings, so no other feature reads the environment. A key i
 | `settings.py` | `Settings`, `load_settings`, `read_file`, `read_env_file`, `key_source` and the error `UnreadableFile` |
 | `fakes.py` | `fake_settings` and the fake model IDs for tests |
 | `__init__.py` | The package marker |
-| `tests/test_settings.py` | Tests of the settings |
+| `tests/` | The tests of this feature, listed under "Tests" |
 
 - **Rules:** Never print or store a key or a cookie. Name the variable only. The 3 model IDs live in `reel2spec.toml` at the repo root. A missing model key is a setup error, never a default.
 - **Run:** `uv run pytest src/config -q`: runs the tests of this feature.
 - **Map:** [src/AGENTS.md](../AGENTS.md) holds the feature map and the imports.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `test_settings.py` | Tests of the settings |

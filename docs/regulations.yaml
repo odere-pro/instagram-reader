@@ -1,0 +1,10 @@
+schema: case-regulations
+version: 1
+app: .
+intended_purpose: Turns a public Reel into a research spec for the personal use of the owner, as a source of new ideas. A person checks each spec.
+medical_purpose: false
+regulations:
+  - {id: gdpr, level: direct, why: a Reel can name a person and a cloud model can process the text, met_by: [RS-07, RS-12, RS-19]}
+  - {id: ai-act, level: indirect, why: a model writes the spec, met_by: [RS-10, RS-15, RS-36]}
+  - {id: owasp-llm, level: direct, why: a model reads untrusted text, met_by: [RS-07, RS-38, RS-42]}
+  - {id: nis2, level: indirect, why: the owner confirmed it and personal use supplies no essential service, met_by: [RS-08, RS-19]}

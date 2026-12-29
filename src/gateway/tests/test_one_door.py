@@ -1,10 +1,10 @@
 import pytest
 
 from config.fakes import fake_settings
-from gateway import transport
+from gateway import llm
 from gateway.fakes import FakeProvider
-from gateway.llm import MissingKey, Recorded, build_provider
-from gateway.transport import ConnectError, ResponseError, TimeoutException
+from gateway.llm import MissingKey, Recorded, ResponseError, build_provider
+from gateway.transport import ConnectError, TimeoutException
 
 pytestmark = pytest.mark.req("RS-25")
 
@@ -40,7 +40,7 @@ def test_the_list_of_the_pulled_models_has_a_time_limit(monkeypatch) -> None:
         def list(self) -> Listed:
             return Listed()
 
-    monkeypatch.setattr(transport.ollama, "Client", Client)
-    assert transport.pulled_models() == []
-    assert limits == [transport.LIST_TIMEOUT_S]
-    assert 0 < transport.LIST_TIMEOUT_S <= 30
+    monkeypatch.setattr(llm.ollama, "Client", Client)
+    assert llm.pulled_models() == []
+    assert limits == [llm.LIST_TIMEOUT_S]
+    assert 0 < llm.LIST_TIMEOUT_S <= 30

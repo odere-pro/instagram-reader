@@ -6,7 +6,7 @@ timestamp: 2026-12-21T00:00:00Z
 
 # instagram-reader
 
-`reel2spec <reel>` turns each Instagram Reel into a research spec: `specs/<id>.json` and `specs/<id>.md`. It also saves the evidence pack as `specs/<id>.evidence.txt`, so you can check each source tag.
+`reel2spec <reel>` turns each Instagram Reel into a research spec: `specs/<id>.json` and `specs/<id>.md`. It also saves the proof as `specs/<id>.evidence.txt`: only the source lines that the spec cites.
 
 ## Setup
 
@@ -82,7 +82,7 @@ reel2spec: the step 'Describe the frames' failed.
   - a bad `reel2spec.toml`, or a settings file that cannot be read
   - a folder that cannot be written
 - `make` shows a code as `Error <n>`.
-- Each run writes a log to `out/logs/`. The log holds each step, each model call and the full error. It never holds a key, a cookie value, a prompt or evidence text.
+- Each run writes a log to the folder `log_dir`, `logs` in `out/` by default. The log holds each step, each model call and the full error. It never holds a key, a cookie value, a prompt or evidence text.
 - Add `--verbose` to print the full error on the screen too.
 - When OpenRouter fails, the local model answers. The run prints a warning with the reason, and the section Checks of the spec holds the same note.
 - `make doctor` checks `ffmpeg`, Ollama, the local model, the folders, the key and the cookies file. It makes no call to Instagram or OpenRouter.
@@ -113,7 +113,7 @@ The spec has 18 sections. The first ones are Summary, Infographics, Insights, St
 
 - Set the key `OPENROUTER_API_KEY` for OpenRouter. The tool reads it from the shell first, then from the file `.env`. The file `.env` is git-ignored.
 - You can also give the key as a parameter: `make spec-openrouter REEL=<id> OPENROUTER_API_KEY=<key>`. Prefer `.env`, because a parameter stays in the shell history.
-- Export a cookies file from a browser that is logged in to a throwaway Instagram account. Never use your main account: automated access breaks the Instagram terms, and the account can be restricted. Pass it with `--cookies`, or set `REEL2SPEC_COOKIES` in the shell or in `.env`. The `cookies*.txt` files are git-ignored.
+- Export a cookies file from a browser that is logged in to a throwaway Instagram account. Never use your main account: automated access breaks the Instagram terms, and the account can be restricted. Pass it with `--cookies`, or set `REEL2SPEC_COOKIES` in the shell or in `.env`. The `*cookies*.txt` files are git-ignored.
 - Freeze the test split one time before the first spec eval: `PYTHONPATH=$HOME/.claude/plugins/cache/agentic-dev-kit/eval-kit/0.4.0/src uv run python -m devkit_evals.labels freeze --root evals --app reel2spec`
 - Run the ingest eval: `make eval-ingest`. It needs an English, a Swedish and a Ukrainian voice of macOS. `Error 3` means that a voice is missing, and the last line says where to install it.
 - Run the infographic eval: `make eval-visual`
@@ -125,8 +125,8 @@ The spec has 18 sections. The first ones are Summary, Infographics, Insights, St
 
 - Instagram requests: the fetch of the Reel, its caption and its comments.
 - Hugging Face requests: the speech step asks `huggingface.co` for the revision of the speech model in each run. The first run downloads the model. The request names the model and holds no text, sound or frame of the Reel.
-- The local model is the default. Then a run makes only the requests to Instagram and Hugging Face. The evidence stays on the machine. The flag `--local` says the same and changes nothing.
-- With `--openrouter`, the evidence text plus up to 16 frames go to OpenRouter: 8 for the frame notes and 8 for the infographics.
+- The local model is the default. Then a run makes only the requests to Instagram and Hugging Face. The evidence stays on the machine, unless `OLLAMA_HOST` names another machine. `make doctor` shows such a host. The flag `--local` says the same and changes nothing.
+- With `--openrouter`, the evidence text plus up to 16 frames go to OpenRouter: 8 for the frame notes and 8 for the infographics. Each request asks for a provider that keeps no data. With no such provider, the local model answers.
 - The tool never prints or stores a key or a cookie value. It replaces the key with `[hidden]` in each error text and in the log.
 
 ## Live checklist

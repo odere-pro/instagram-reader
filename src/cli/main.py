@@ -17,6 +17,7 @@ from cli.errors import (
     MissingCookies,
     Problem,
     explain,
+    is_there,
     tool_output,
 )
 from cli.exits import exit_code
@@ -31,7 +32,8 @@ from cli.report import (
 )
 from config.settings import Settings, UnreadableFile, home_path, load_settings
 from fetch.reel import ID, reel_id, reel_url
-from gateway.llm import Provider, Recorded
+from gateway.llm import Recorded
+from gateway.ports import Provider
 from gateway.runlog import LOG, run_log, safe_trace, utc_now
 from pipeline.service import Steps, run
 
@@ -185,7 +187,7 @@ def main(
     secrets = [key.get_secret_value()] if key is not None else []
     try:
         urls = list(dict.fromkeys(reel_url(value) for value in args.reels))
-        if settings.cookies_path is not None and not settings.cookies_path.is_file():
+        if settings.cookies_path is not None and not is_there(settings.cookies_path):
             raise MissingCookies(settings.cookies_path)
         base = steps.build_provider(settings, openrouter=args.openrouter)
         for folder in (settings.log_dir, settings.work_dir, settings.specs_dir):

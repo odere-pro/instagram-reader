@@ -1,7 +1,8 @@
 import pytest
 
 from gateway.fakes import FakeProvider
-from gateway.llm import FallbackProvider, ProviderError, Recorded, status_error
+from gateway.llm import FallbackProvider, Recorded
+from gateway.openrouter import ProviderError, status_error
 
 pytestmark = pytest.mark.req("RS-08")
 

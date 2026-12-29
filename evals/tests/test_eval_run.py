@@ -1,4 +1,3 @@
-import os
 import re
 import sys
 import types
@@ -6,20 +5,11 @@ from pathlib import Path
 
 import pytest
 
-EVALKIT = Path(
-    os.environ.get(
-        "EVALKIT",
-        Path.home() / ".claude/plugins/cache/agentic-dev-kit/eval-kit/0.4.0/src",
-    )
-)
-if EVALKIT.is_dir() and str(EVALKIT) not in sys.path:
-    sys.path.append(str(EVALKIT))
-
 pytest.importorskip("devkit_evals.run")
 
-from devkit_evals.cases import load_cases, load_thresholds, write_digest  # noqa: E402
-from devkit_evals.run import main  # noqa: E402
-from devkit_evals.selection import load_selection  # noqa: E402
+from devkit_evals.cases import load_cases, load_thresholds, write_digest
+from devkit_evals.run import main
+from devkit_evals.selection import load_selection
 
 pytestmark = pytest.mark.req("RS-16")
 
@@ -141,4 +131,4 @@ def test_makefile_passes_chain_and_model():
     assert "eval-spec:" in text
     assert "--chain $(CHAIN)" in text
     assert "--model $(MODEL)" in text
-    assert "EVALKIT ?=" in text
+    assert "EVALKIT" not in text

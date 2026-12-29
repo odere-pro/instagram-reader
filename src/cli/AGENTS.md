@@ -23,17 +23,24 @@ The command is the one entry point. It shows a plain cause and a fix, and never 
 | `doctor.py` | `main`: the check of the tools, the local model and the settings |
 | `__init__.py` | The package marker |
 | `fakes.py` | `Recorder`, the sample spec and the helpers for the tests |
-| `tests/conftest.py` | The `project` fixture |
-| `tests/test_main.py` | Tests of the steps, the flags and the errors |
-| `tests/test_main_output.py` | Tests of the files, the stats and the log |
-| `tests/test_main_list.py` | Tests of a list of Reels and the provider choice |
-| `tests/test_main_messages.py` | Tests of the warnings, the media line, `--verbose` and an ID that starts with a dash |
-| `tests/test_errors.py` | Tests of the causes and the fixes |
-| `tests/test_fetch_causes.py` | Tests of the cause of each download error |
-| `tests/test_exits.py` | Tests of the codes and the exit codes |
-| `tests/test_doctor.py` | Tests of the doctor |
+| `tests/` | The tests of this feature, listed under "Tests" |
 
 - **ID with a dash:** `with_reel_links` changes an ID such as `-Ab3_x-9Zq1` to its link before the parser reads it. An ID that starts with 2 dashes stays a flag, because a wrong flag looks the same. Give its link.
 - **Rules:** Keep the exit codes 0, 1, 2 and 3. Never print a key or a cookie.
 - **Run:** `uv run pytest src/cli -q`: runs the tests of this feature.
 - **Map:** [src/AGENTS.md](../AGENTS.md) holds the feature map and the imports.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `conftest.py` | The `project` fixture |
+| `test_main.py` | Tests of the steps, the flags and the errors |
+| `test_main_output.py` | Tests of the files, the stats and the log |
+| `test_main_list.py` | Tests of a list of Reels and the provider choice |
+| `test_main_messages.py` | Tests of the warnings, the media line, `--verbose` and an ID that starts with a dash |
+| `test_errors.py` | Tests of the causes and the fixes |
+| `test_fetch_causes.py` | Tests of the cause of each download error |
+| `test_exits.py` | Tests of the codes and the exit codes |
+| `test_doctor.py` | Tests of the doctor |
+| `test_bad_input.py` | Tests of a bad path, a remote model host and a key in an error text |

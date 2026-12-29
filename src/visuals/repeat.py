@@ -1,6 +1,7 @@
 import re
+from collections import Counter
 
-from kernel.models import Drawing
+from kernel.models import Arrow, Box, Drawing, TierItem
 from visuals.check import WORDS, key, names_in, plain
 
 GRAM = 5
@@ -13,12 +14,20 @@ CUT_SHARE = 0.7
 PART_SHARE = 0.5
 SHARED_ROWS = 2
 DIGITS = re.compile(r"\d+")
+NEGATIONS = ("in", "un", "non", "dis", "im", "ir", "il")
+CHANGED_SHARE = 0.5
 Part = tuple[str, ...]
+
+
+def _negates(short: str, whole: str) -> bool:
+    return any(whole == f"{start}{short}" for start in NEGATIONS)
 
 
 def _hides_letters(first: str, second: str) -> bool:
     short, whole = sorted((first, second), key=len)
     if len(short) < MIN_CUT or DIGITS.findall(short) != DIGITS.findall(whole):
+        return False
+    if _negates(short, whole):
         return False
     letters = iter(whole)
     in_order = all(letter in letters for letter in short)
@@ -28,7 +37,11 @@ def _hides_letters(first: str, second: str) -> bool:
 def _same(first: str, second: str) -> bool:
     short, whole = sorted((first, second), key=len)
     equal_numbers = DIGITS.findall(short) == DIGITS.findall(whole)
-    return bool(short) and equal_numbers and whole.endswith(short)
+    if short == whole:
+        return bool(short)
+    return len(short) >= MIN_CUT and equal_numbers and whole.endswith(short) and not _negates(
+        short, whole
+    )
 
 
 def _alike(first: str, second: str) -> bool:
@@ -71,29 +84,96 @@ def part_of(whole: Drawing, part: Drawing) -> bool:
     return ranked and len(whole.tiers) > len(part.tiers) and holds(whole, part, PART_SHARE)
 
 
+def _same_row(row: list[str], other: list[str]) -> bool:
+    (name, *cells), (known, *others) = map(key, row), map(key, other)
+    if not name or not known:
+        return False
+    pairs = zip(cells, others, strict=False)
+    agree = all(_alike(cell, one) for cell, one in pairs if cell and one)
+    return name == known or (_alike(name, known) and agree)
+
+
+def _repeated_names(*tables: Drawing) -> set[str]:
+    counts = [Counter(key(row[0]) for row in table.rows) for table in tables]
+    return {name for count in counts for name, times in count.items() if times > 1}
+
+
+def _match(row: list[str], table: Drawing, repeated: set[str]) -> list[str] | None:
+    equal = [one for one in table.rows if [*map(key, one)] == [*map(key, row)]]
+    if equal or key(row[0]) in repeated:
+        alike = (one for one in table.rows if len(one) == len(row) and _all_alike(row, one))
+        return equal[0] if equal else next(alike, None)
+    return next((one for one in table.rows if _same_row(one, row)), None)
+
+
+def _all_alike(row: list[str], other: list[str]) -> bool:
+    return all(_alike(key(cell), key(one)) for cell, one in zip(row, other, strict=True))
+
+
 def _new_rows(first: Drawing, later: Drawing) -> list[list[str]]:
-    names = [key(row[0]) for row in first.rows if key(row[0])]
-    return [
-        row
-        for row in later.rows
-        if not (key(row[0]) and any(_alike(key(row[0]), name) for name in names))
-    ]
+    repeated = _repeated_names(first, later)
+    return [row for row in later.rows if _match(row, first, repeated) is None]
+
+
+def _shared_rows(first: Drawing, later: Drawing) -> list[tuple[list[str], list[str]]]:
+    repeated = _repeated_names(first, later)
+    pairs = [(one, _match(one, later, repeated)) for one in first.rows]
+    return [(one, same) for one, same in pairs if same is not None]
+
+
+def _same_heads(first: Drawing, later: Drawing) -> bool:
+    heads, others = [*map(key, first.columns)], [*map(key, later.columns)]
+    if not any(heads) or not any(others):
+        return bool(key(first.title))
+    pairs = zip(heads, others, strict=False)
+    return all(_alike(head, one) for head, one in pairs if head and one)
+
+
+def _one_page(first: Drawing, later: Drawing) -> bool:
+    tables = first.kind == later.kind == "table" and first.rows and later.rows
+    if not tables or key(first.title) != key(later.title) or not _same_heads(first, later):
+        return False
+    same_width = len(first.rows[0]) == len(later.rows[0])
+    return same_width and len(_shared_rows(first, later)) >= SHARED_ROWS
+
+
+def _changed(row: list[str], later: list[str]) -> bool:
+    pairs = zip(map(key, row[1:]), map(key, later[1:]), strict=False)
+    return any(cell and new and not _alike(cell, new) for cell, new in pairs)
+
+
+def replaces(later: Drawing, first: Drawing) -> bool:
+    if not _one_page(first, later):
+        return False
+    shared = _shared_rows(first, later)
+    is_whole = len(shared) == len(first.rows) or bool(_new_rows(first, later))
+    return is_whole and sum(_changed(*pair) for pair in shared) > CHANGED_SHARE * len(shared)
 
 
 def continues(first: Drawing, later: Drawing) -> bool:
-    tables = first.kind == later.kind == "table" and first.rows and later.rows
-    if not tables or key(first.title) != key(later.title):
+    if not _one_page(first, later) or replaces(later, first):
         return False
-    new = _new_rows(first, later)
-    same_width = len(first.rows[0]) == len(later.rows[0])
-    shared = len(later.rows) - len(new)
-    return same_width and bool(new) and shared >= SHARED_ROWS and bool(_new_rows(later, first))
+    scrolls = bool(_new_rows(first, later) and _new_rows(later, first))
+    return scrolls or any(_changed(*pair) for pair in _shared_rows(first, later))
+
+
+def _last_cell(cell: str, later: str) -> str:
+    is_cut = len(key(later)) < len(key(cell)) and _hides_letters(key(later), key(cell))
+    return cell if not key(later) or is_cut else later
+
+
+def _last_row(row: list[str], later: Drawing, repeated: set[str]) -> list[str]:
+    same = _match(row, later, repeated) or row
+    return [_last_cell(cell, new) for cell, new in zip(row, same, strict=False)]
 
 
 def joined(first: Drawing, later: Drawing) -> Drawing:
     columns = first.columns if any(first.columns) else later.columns
-    rows = [*first.rows, *_new_rows(first, later)]
-    return first.model_copy(update={"rows": rows, "columns": columns})
+    repeated = _repeated_names(first, later)
+    known = [_last_row(row, later, repeated) for row in first.rows]
+    return first.model_copy(
+        update={"rows": [*known, *_new_rows(first, later)], "columns": columns}
+    )
 
 
 def _words(texts: list[str]) -> set[str]:
@@ -129,6 +209,37 @@ def _told(other: Drawing, drawing: Drawing) -> bool:
 
 def repeats(later: Drawing, first: Drawing) -> bool:
     return holds(later, first) and _knows(_all_words(later), _words(names_in(first)))
+
+
+def _whole_tier(row: TierItem, others: list[TierItem]) -> TierItem:
+    same = [o for o in others if (o.tier, key(o.item)) == (row.tier, key(row.item))]
+    reason = row.reason or next((o.reason for o in same if o.reason), "")
+    return row.model_copy(update={"reason": reason})
+
+
+def _whole_arrow(arrow: Arrow, others: list[Arrow]) -> Arrow:
+    ends = key(arrow.start), key(arrow.end)
+    same = [o.label for o in others if (key(o.start), key(o.end)) == ends and o.label]
+    return arrow.model_copy(update={"label": arrow.label or next(iter(same), "")})
+
+
+def _whole_box(box: Box, others: list[Box], known: set[str]) -> Box:
+    if box.detail or box.items:
+        return box
+    same = [o for o in others if key(o.name) == key(box.name)]
+    new = [o for o in same if not _words([o.detail, *o.items]) <= known]
+    return box.model_copy(update={"detail": new[0].detail, "items": new[0].items}) if new else box
+
+
+def with_lost_texts(drawing: Drawing, dropped: Drawing) -> Drawing:
+    known = _all_words(drawing)
+    return drawing.model_copy(
+        update={
+            "tiers": [_whole_tier(row, dropped.tiers) for row in drawing.tiers],
+            "arrows": [_whole_arrow(arrow, dropped.arrows) for arrow in drawing.arrows],
+            "boxes": [_whole_box(box, dropped.boxes, known) for box in drawing.boxes],
+        }
+    )
 
 
 def _cut_words(drawing: Drawing, other: Drawing) -> int:

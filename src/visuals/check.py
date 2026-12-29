@@ -2,7 +2,8 @@ import re
 from difflib import SequenceMatcher
 
 from kernel.models import Arrow, Box, Drawing, Evidence, Insight, TierItem
-from kernel.tiers import TIER_NAME
+from kernel.tiers import TIER_NAME, are_options
+from spec.number_words import speech_in_digits
 
 TIER_ORDER = "SABCDEF"
 MIN_BOXES = 2
@@ -20,6 +21,7 @@ REASON_SHARE = 0.6
 FRAME_SHARE = 0.5
 WORDS = re.compile(r"\w+")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+NUMBER_ONLY = re.compile(r"\W*\d[\d.,\s]*\W*(?:[^\W\d_]+\W*)?")
 LINE_TAG = re.compile(r"^\[[^\]]*\]", re.MULTILINE)
 THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 TIER = re.compile(rf"^{TIER_NAME}$")
@@ -27,10 +29,12 @@ RANK = re.compile(rf"^\s*{TIER_NAME}\s*:\s*(.*)$", re.IGNORECASE)
 ITEM_ENDS = re.compile(r"[,;|·•]|\band\b", re.IGNORECASE)
 ITEM_WORD = re.compile(r"\d+(?:\.\d+)*|[^\W\d_]+[+#]*")
 MARKS = {**dict.fromkeys("✓✔✅☑", "yes"), **dict.fromkeys("✗✘✕✖❌☒", "no")}
+MARK_WORDS = frozenset(MARKS.values())
 MARK_STYLE = "\ufe0f"
 SIGNS = "+ -"
 NAME = re.compile(r"[\w+#]+|(?<=\d)\.(?=\d)")
 
+Item = tuple[str, list[str]]
 Checked = tuple[Drawing | None, list[str]]
 
 
@@ -69,7 +73,11 @@ def names_in(drawing: Drawing) -> list[str]:
 
 
 def shows(drawing: Drawing, frame_text: str) -> bool:
-    return _share(" ".join(names_in(drawing)), plain(frame_text)) >= FRAME_SHARE
+    names = names_in(drawing)
+    written = [name for name in names if plain(name) not in MARK_WORDS]
+    if names and not written:
+        return False
+    return _share(" ".join(written), plain(frame_text)) >= FRAME_SHARE
 
 
 def _numbers(text: str) -> set[str]:
@@ -77,7 +85,7 @@ def _numbers(text: str) -> set[str]:
 
 
 def _known_numbers(text: str, evidence: Evidence) -> bool:
-    return _numbers(text) <= _numbers(_source(evidence))
+    return _numbers(text) <= _numbers(f"{_source(evidence)}\n{speech_in_digits(evidence)}")
 
 
 def _unknown_names(names: list[str], title: str, evidence: Evidence) -> list[str]:
@@ -247,10 +255,17 @@ def _picture(drawing: Drawing, evidence: Evidence) -> Checked:
     return Drawing(kind="picture", title=drawing.title), []
 
 
+def _values(row: list[str]) -> list[str]:
+    starts_with_number = NUMBER_ONLY.fullmatch(row[0]) and any(
+        plain(cell) and not NUMBER.search(cell) for cell in row[1:]
+    )
+    return row if starts_with_number else row[1:]
+
+
 def _chart(drawing: Drawing, evidence: Evidence) -> Checked:
     header = {key(column) for column in drawing.columns}
     points = [row for row in drawing.rows if any(map(plain, row))]
-    values = [[cell for cell in row[1:] if key(cell) not in header] for row in points]
+    values = [[cell for cell in _values(row) if key(cell) not in header] for row in points]
     numbered = [row for row in values if NUMBER.search(" ".join(row))]
     if not numbered or len(numbered) < NUMBERED_SHARE * len(points):
         return _picture(drawing, evidence)
@@ -284,27 +299,32 @@ def _within(words: list[str], others: list[str]) -> bool:
     return bool(best) and min(best) >= HEARD_SHARE and max(best) >= SURE_SHARE
 
 
-def _shares_item(text: str, items: list[list[str]]) -> bool:
+def _shares_item(text: str, items: list[Item], tier: str) -> bool:
     names = [ITEM_WORD.findall(name) for name in ITEM_ENDS.split(text.lower())]
     return any(
-        _within(name, item) or _within(item, name) for name in names for item in items
+        _within(name, item) or _within(item, name)
+        for name in names
+        for ranked, item in items
+        if tier in ("", ranked)
     )
 
 
-def _repeats_ranking(insight: Insight, items: list[list[str]]) -> bool:
+def _repeats_ranking(insight: Insight, items: list[Item]) -> bool:
     ranks = [RANK.match(detail) for detail in insight.details]
-    texts = [rank[3] for rank in ranks if rank]
-    if len(texts) < MIN_RANKS or len(texts) < len(ranks):
+    rows = [(f"{rank[1]}{rank[2]}".upper(), rank[3]) for rank in ranks if rank]
+    if len(rows) < MIN_RANKS or len(rows) < len(ranks):
         return False
-    filled = [text for text in texts if plain(text) and plain(text) not in NOTHING]
-    shared = sum(_shares_item(text, items) for text in filled)
+    options = are_options(insight.point, insight.details)
+    filled = [row for row in rows if plain(row[1]) and plain(row[1]) not in NOTHING]
+    shared = sum(_shares_item(text, items, tier if options else "") for tier, text in filled)
     return shared >= COPY_SHARE * len(filled)
 
 
 def without_rankings(
     insights: list[Insight], drawings: list[Drawing]
 ) -> tuple[list[Insight], list[str]]:
-    items = [ITEM_WORD.findall(t.item.lower()) for made in drawings for t in made.tiers]
+    ranked = [row for made in drawings for row in made.tiers]
+    items = [(_tier(row.tier), ITEM_WORD.findall(row.item.lower())) for row in ranked]
     kept: list[Insight] = []
     findings: list[str] = []
     for insight in insights:

@@ -1,0 +1,15 @@
+schema: regulation-profile
+version: 1
+app: .
+fields:
+  domain: {value: general, evidence: "README.md:9"}
+  personal_data: {value: true, evidence: "README.md:94"}
+  health_data: {value: unknown}
+  sweden: {value: unknown}
+  medical_purpose: {value: false, evidence: "docs/regulations.yaml:5"}
+  uses_model: {value: true, evidence: "evals/models.yaml:6"}
+  model_route: {value: cloud_fallback, evidence: "README.md:129"}
+  user_type: {value: unknown}
+  inside_ehr: {value: unknown}
+  essential_supplier: {value: false, evidence: "docs/regulations.yaml:4"}
+  incident_signal: {value: unknown}

@@ -24,7 +24,7 @@ A small folder for each feature keeps each change local and each rule easy to fi
 | `ocr` | The frames to clean text lines | `kernel` |
 | `gateway` | The one door to a model: providers, fallback and run log | `config` |
 | `vision` | The choice of frames and their descriptions | `gateway`, `kernel` |
-| `visuals` | The infographic frames to checked drawings | `gateway`, `kernel` |
+| `visuals` | The infographic frames to checked drawings | `gateway`, `kernel`, `spec` |
 | `evidence` | The tagged evidence pack | `kernel` |
 | `spec` | The prompts, the model calls that write the spec and the clean-up | `gateway`, `kernel` |
 | `render` | The spec to Markdown | `kernel` |

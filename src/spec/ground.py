@@ -25,20 +25,23 @@ from spec.heard import with_heard
 from spec.kinds import settle_proof, settle_type
 from spec.match import holds
 from spec.offers import without_offers
-from spec.orders import order_remarks, order_tags
+from spec.orders import order_remarks, order_tags, without_orders
+from spec.proof import main_entities, main_text, main_versions
 from spec.repair import settle_tags
 from spec.tags import (
     COMMENT_TAG,
     cited_items,
     cited_tags,
+    comment_items,
     evidence_lines,
     normal_tag,
     source_tags,
     tags_known,
+    without_comments,
 )
 
-ROW_WORD = re.compile(r"[^\W_]+(?:\.[^\W_]+)*")
-PART_BREAK = re.compile(r"\s+(?:is|are)\s+|\s*(?:->|[:=→(),;])\s*|\s+-\s+")
+ROW_WORD = re.compile(r"[^\W_]+(?:(?:\.|(?<=\d),(?=\d))[^\W_]+)*")
+PART_BREAK = re.compile(r"\s+(?:is|are)\s+|\s*(?:->|[:=→();]|(?<!\d),|,(?!\d))\s*|\s+-\s+")
 LINK_WORDS = frozenset({"is", "are", "the", "a", "an", "in", "of", "as", "and", "to", "for", "at"})
 WHOLE = "whole"
 WORDS_ONLY = "words"
@@ -153,11 +156,16 @@ def evidence_form(source_tag: str, forms: dict[str, str]) -> str:
     return " ".join(forms[tag] for tag in cited)
 
 
+def trusted(evidence: Evidence) -> Evidence:
+    return without_comments(without_orders(evidence))
+
+
 def ground_spec(spec: Spec, evidence: Evidence) -> tuple[Spec, list[str]]:
-    spec, offer_remarks = without_offers(drop_placeholders(spec), evidence.text)
-    spec, tag_remarks = settle_tags(spec, evidence)
-    measured, notes = grounds(evidence)
-    spoken = with_spoken(measured, evidence)
+    own = trusted(evidence)
+    spec, offer_remarks = without_offers(drop_placeholders(spec), own.text)
+    spec, tag_remarks = settle_tags(spec, own)
+    measured, notes = grounds(own)
+    spoken = with_spoken(measured, own)
     facts, fact_remarks = ground_facts(spec.facts, spoken, notes)
     everything = f"{measured}\n{notes}"
     figures = f"{spoken}\n{notes}"
@@ -168,18 +176,20 @@ def ground_spec(spec: Spec, evidence: Evidence) -> tuple[Spec, list[str]]:
     comment_notes, comment_remarks = ground_comments(spec.comment_notes, orders)
     comment_remarks += order_remarks(evidence)
     claims, claim_remarks = ground_thresholds(spec.claims, figures)
-    lines = evidence_lines(evidence)
+    lines = evidence_lines(own)
     entities = with_concepts(
         [
             settle_spelling(entity, lines)
             for entity in with_heard(
-                merge_entities(without_handles(spec.entities, lines)), evidence
+                merge_entities(without_handles(spec.entities, lines)), own
             )
         ],
         terms,
         everything,
     )
-    facts = version_facts(entities, facts, lines)
+    main = main_text(spec)
+    facts, version_remarks = main_versions(facts, entities, main)
+    facts = version_facts(main_entities(entities, main), facts, lines)
     order = {normal_tag(tag): index for index, tag in enumerate(evidence.tags)}
 
     def position(item) -> int:
@@ -231,6 +241,7 @@ def ground_spec(spec: Spec, evidence: Evidence) -> tuple[Spec, list[str]]:
         *flow_remarks,
         *insight_remarks,
         *fact_remarks,
+        *version_remarks,
         *term_remarks,
         *claim_remarks,
         *comment_remarks,
@@ -275,15 +286,24 @@ def entity_findings(entities: list[Entity], evidence: Evidence) -> list[str]:
     return findings
 
 
-def check_spec(spec: Spec, evidence: Evidence) -> list[str]:
+def tag_findings(items: list[tuple[str, str]], evidence: Evidence) -> list[str]:
     known = {normal_tag(tag) for tag in evidence.tags}
-    findings: list[str] = []
-    for label, source_tag in cited_items(spec):
-        if not tags_known(source_tag, known):
-            findings.append(f"{label} cites unknown tag {source_tag}")
-    findings.extend(entity_findings(spec.entities, evidence))
-    measured, notes = grounds(evidence)
-    findings.extend(amount_findings(spec, f"{with_spoken(measured, evidence)}\n{notes}"))
+    return [
+        f"{label} cites unknown tag {source_tag}"
+        for label, source_tag in items
+        if not tags_known(source_tag, known)
+    ]
+
+
+def check_spec(spec: Spec, evidence: Evidence) -> list[str]:
+    own = trusted(evidence)
+    findings = [
+        *tag_findings(cited_items(spec.model_copy(update={"comment_notes": []})), own),
+        *tag_findings(comment_items(spec), evidence),
+    ]
+    findings.extend(entity_findings(spec.entities, own))
+    measured, notes = grounds(own)
+    findings.extend(amount_findings(spec, f"{with_spoken(measured, own)}\n{notes}"))
     if spec.entities or spec.claims:
         if not spec.insights:
             findings.append("No insight")

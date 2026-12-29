@@ -1,6 +1,7 @@
 from devkit_evals.cases import Case
 from devkit_evals.runner import Count
 
+from evals.matching import unmatched
 from kernel.models import Spec
 
 Pair = tuple[str, str]
@@ -49,8 +50,8 @@ def score_flow(case: Case, spec: Spec) -> tuple[dict[str, Count], list[str]]:
     stages, pairs = _stages(case), _links(case)
     given = [stage.name.lower() for stage in spec.flow]
     drawn = [(link.start.lower(), link.end.lower()) for link in spec.links]
-    lost = [stage for stage in stages if not any(stage in name for name in given)]
-    gone = [pair for pair in pairs if not any(_joins(pair, link) for link in drawn)]
+    lost = unmatched(stages, given, lambda stage, name: stage in name)
+    gone = unmatched(pairs, drawn, _joins)
     extra = [name for name in given if not any(stage in name for stage in stages)]
     unasked = [link for link in drawn if not any(_joins(pair, link) for pair in pairs)]
     ordered = _in_order(stages, given)

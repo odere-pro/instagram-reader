@@ -16,21 +16,15 @@ Each model call must go through one place. That place hides keys, records the ru
 
 | File | What it holds |
 |---|---|
-| `llm.py` | `Provider`, `OpenRouterProvider`, `OllamaProvider`, `FallbackProvider`, `build_provider` and the errors |
+| `llm.py` | `OllamaProvider`, `FallbackProvider`, `Recorded`, `build_provider`, `pulled_models`, `model_context` and `MissingKey`. The only file that imports `ollama` |
 | `runlog.py` | `run_log`, `Redacting` and `safe_trace`: the run log with redaction |
 | `shape.py` | `fits`: the check of an answer against its JSON schema. `CutAnswer` and `FullContext`: the errors of an answer that is not whole |
 | `ports.py` | `Provider`: the port of one model call, and `LlmResult` |
 | `fakes.py` | `FakeProvider`: the fake of `Provider` |
-| `transport.py` | The error classes of `httpx` and `ollama`, `pulled_models` and `model_context`, for `cli` |
+| `transport.py` | The error classes of `httpx`, for `cli` |
 | `__init__.py` | The package marker |
-| `tests/test_provider_contract.py` | One contract test that runs on the fake and the real providers |
-| `tests/test_one_door.py` | Tests that the door is the only way to a model |
-| `tests/test_llm.py` | Tests of the providers with a fake client |
-| `tests/test_answers.py` | Tests of cut, failed and misshaped answers of OpenRouter and of the time limit |
-| `tests/test_context.py` | Tests of the context size and of a cut answer of the local model |
-| `tests/test_reasons.py` | Tests of the fallback reasons of each Reel |
-| `tests/test_shape.py` | Tests of the schema check |
-| `tests/test_runlog.py` | Tests of the run log and the redaction |
+| `openrouter.py` | `OpenRouterProvider`, `ProviderError` and the check that an answer is whole |
+| `tests/` | The tests of this feature, listed under "Tests" |
 
 - **Bad answers:** `FallbackProvider` asks the local model when an OpenRouter answer is cut, empty, stopped by an error or outside the schema.
 - **Schema check:** `fits` refuses only what Pydantic also refuses. It accepts a number or a boolean as text, because Pydantic does.
@@ -58,3 +52,18 @@ Each model call must go through one place. That place hides keys, records the ru
 - **Same value as before:** Ollama gave this Mac 32768 tokens with no setting. Ollama takes its default from the video memory, so another Mac can get a smaller context. The setting makes the runs equal.
 - **Memory cost:** An estimate from the model config gives 0.8 GiB for a full context. The 5 full layers need 20 KiB for each token. The 25 sliding layers need 0.2 GiB and stop at 1024 tokens.
 - **A larger value:** 65536 tokens need 1.5 GiB, and 262144 tokens need 5.2 GiB.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `test_provider_contract.py` | One contract test that runs on the fake and the real providers |
+| `test_one_door.py` | Tests that the door is the only way to a model |
+| `test_llm.py` | Tests of the providers with a fake client |
+| `test_answers.py` | Tests of cut, failed and misshaped answers of OpenRouter and of the time limit |
+| `test_context.py` | Tests of the context size and of a cut answer of the local model |
+| `test_reasons.py` | Tests of the fallback reasons of each Reel |
+| `test_shape.py` | Tests of the schema check |
+| `test_runlog.py` | Tests of the run log and the redaction |
+| `test_fallback.py` | Tests of the fallback, its reasons and the failures that cannot heal |
+| `test_whole_answers.py` | Tests that a cut or failed answer never counts as whole |

@@ -63,7 +63,11 @@ def words_of(text: str) -> set[str]:
 def holds(entity: Entity, name: str) -> bool:
     wanted = words_of(name)
     spellings = [words_of(text) for text in (entity.name, *entity.variants)]
-    return any(spelling and (wanted <= spelling or spelling <= wanted) for spelling in spellings)
+    shorter = entity.type == "person"
+    return any(
+        spelling and (wanted <= spelling or (shorter and spelling <= wanted))
+        for spelling in spellings
+    )
 
 
 def is_offer(name: str, offers: list[set[str]]) -> bool:

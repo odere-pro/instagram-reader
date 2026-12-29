@@ -16,10 +16,17 @@ A frame can show a screen, a chart or a product that neither the speech nor the 
 
 | File | What it holds |
 |---|---|
-| `frames.py` | `pick_frames`, `choose_frames` and `describe_frames` |
+| `frames.py` | `FRAME_PROMPT_VERSION`, `pick_frames`, `choose_frames` and `describe_frames` |
 | `__init__.py` | The package marker |
-| `tests/test_frames.py` | Tests with a fake provider |
+| `tests/` | The tests of this feature, listed under "Tests" |
 
 - **Rules:** Inject a fake provider in a test. A frame description is untrusted text.
 - **Run:** `uv run pytest src/vision -q`: runs the tests of this feature.
 - **Map:** [src/AGENTS.md](../AGENTS.md) holds the feature map and the imports.
+
+### Tests
+
+| File | What it proves |
+|---|---|
+| `test_frames.py` | Tests with a fake provider |
+| `test_frame_prompt.py` | The prompt hash pinned to its version |

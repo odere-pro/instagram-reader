@@ -3,7 +3,7 @@ import pytest
 
 from config.fakes import fake_settings
 from config.settings import MAX_OUTPUT_TOKENS
-from gateway import llm, transport
+from gateway import llm
 from gateway.fakes import FakeProvider
 from gateway.llm import FallbackProvider, OllamaProvider, build_provider
 from gateway.shape import CutAnswer, FullContext
@@ -121,6 +121,6 @@ def test_the_door_gives_the_context_that_a_model_can_hold(monkeypatch, info, siz
             asked.append(model)
             return ollama.ShowResponse(model_info=info)
 
-    monkeypatch.setattr(transport.ollama, "Client", Client)
-    assert transport.model_context("tiny:1") == size
-    assert asked == [transport.LIST_TIMEOUT_S, "tiny:1"]
+    monkeypatch.setattr(llm.ollama, "Client", Client)
+    assert llm.model_context("tiny:1") == size
+    assert asked == [llm.LIST_TIMEOUT_S, "tiny:1"]

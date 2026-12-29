@@ -37,7 +37,7 @@ def home_path(path: Path) -> Path:
 
 
 class Settings(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     openrouter_model: str
     ollama_model: str
@@ -53,7 +53,12 @@ class Settings(BaseModel):
     log_dir: Path = Path("out/logs")
     openrouter_api_key: SecretStr | None = None
 
-    @field_validator("cookies_path")
+    @field_validator("cookies_path", mode="before")
+    @classmethod
+    def no_empty_path(cls, path: object) -> object:
+        return None if isinstance(path, str) and not path.strip() else path
+
+    @field_validator("cookies_path", "work_dir", "specs_dir", "log_dir")
     @classmethod
     def open_home(cls, path: Path | None) -> Path | None:
         return None if path is None else home_path(path)

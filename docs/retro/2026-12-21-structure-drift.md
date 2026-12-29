@@ -10,7 +10,7 @@ timestamp: 2026-12-21T00:00:00Z
 
 ## Context
 
-The project drifted from the agentic-dev-kit layout. All code was one flat package, `src/reel2spec/`, with 20 modules.
+The project drifted from the agentic-dev-kit layout. All code was one flat package, `reel2spec` in `src/`, with 20 modules.
 
 All tests were in a root `tests/` folder. No folder had an `AGENTS.md` or a `TODO.md`.
 

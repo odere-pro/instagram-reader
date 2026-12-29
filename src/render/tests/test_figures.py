@@ -122,7 +122,7 @@ def test_text_of_the_source_cannot_break_the_page() -> None:
         boxes=[Box(name="%%{ Plan"), Box(name="40% done")],
     )
     text = shown(made)
-    assert "### Gate # Big !\\[p](https://example.com/p.png)" in text
+    assert "### Gate # Big !\\[p]\\(https://example.com/p.png)" in text
     assert 'n1["#37;#37;{ Plan"]' in text
     assert 'n2["40% done"]' in text
 

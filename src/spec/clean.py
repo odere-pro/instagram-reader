@@ -1,5 +1,5 @@
 import re
-from unicodedata import normalize
+from unicodedata import category, normalize
 
 from kernel.models import DataItem, Insight, Spec
 
@@ -28,7 +28,8 @@ NOT_STATED_FORMS = frozenset(
     }
 )
 SIGN = r"(?:\+{2,}|(?<=\w)[+#](?!\w))"
-WORDS = re.compile(rf"\w+{SIGN}?")
+VOWEL_SIGNS = "".join(chr(n) for n in range(0x0900, 0x1100) if category(chr(n)).startswith("M"))
+WORDS = re.compile(rf"[\w{VOWEL_SIGNS}]+{SIGN}?")
 UNSPACED = re.compile(
     "[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u309f\u3400-\u4dbf\u4e00-\u9fff]"
 )
@@ -113,12 +114,16 @@ def drop_placeholders(spec: Spec) -> Spec:
         for e in spec.examples
     ]
     measures = ("metric", "baseline", "pass_threshold")
-    claims = [blank_unstated(tidy_fields(c, *measures), *measures) for c in spec.claims]
+    claims = [
+        blank_unstated(tidy_fields(c, *measures), *measures, "how_to_verify") for c in spec.claims
+    ]
     terms = [blank_unstated(tidy_fields(t, "term", "definition"), "definition") for t in spec.terms]
     actions = [
         blank_unstated(tidy_fields(a, "action", "pass_test"), "pass_test")
         for a in spec.next_actions
     ]
+    facts = [blank_unstated(fact, "unit") for fact in spec.facts]
+    data = [blank_unstated(item, "why", "where_to_get") for item in spec.data_to_collect]
     entities = [
         e.model_copy(update={"variants": [v for v in e.variants if not is_placeholder(v)]})
         for e in spec.entities
@@ -134,12 +139,12 @@ def drop_placeholders(spec: Spec) -> Spec:
             "flow": kept(flow, "name"),
             "links": kept(kept(links, "start"), "end"),
             "examples": kept(examples, "input"),
-            "facts": kept(spec.facts, "value"),
+            "facts": kept(facts, "value"),
             "entities": kept(entities, "name"),
             "claims": kept(claims, "claim"),
             "comment_notes": kept([tidy_fields(n, "text") for n in spec.comment_notes], "text"),
             "research_questions": sentences(spec.research_questions),
-            "data_to_collect": unique_data(spec.data_to_collect),
+            "data_to_collect": unique_data(kept(data, "what")),
             "ambiguities": sentences(spec.ambiguities),
             "next_actions": kept(actions, "action"),
         }

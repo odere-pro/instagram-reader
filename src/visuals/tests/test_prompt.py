@@ -3,16 +3,24 @@ import hashlib
 import pytest
 
 from visuals.fakes import EVIDENCE, arrow
-from visuals.prompt import RETRY_NOTE, VISUAL_PROMPT_VERSION, build_prompt, line_prompt
+from visuals.prompt import (
+    RETRY_NOTE,
+    SECOND_LOOK,
+    VISUAL_PROMPT_VERSION,
+    WRONG_WORDS,
+    build_prompt,
+    line_prompt,
+)
 
 pytestmark = pytest.mark.req("RS-36")
 
 LABELS = "User Goal\nGate"
-PROMPT_SHA256 = "925c2fb54bef4d63a0ead25d09116012461d552d6bbdf67235f4133cba5f74d2"
+PROMPT_SHA256 = "72ff107ab16c5033358dbb07315a95df7cdde6a8a820854207ebbc9ba93ddbf8"
 
 
 def test_the_prompt_hash_is_pinned_to_its_version():
     text = build_prompt(EVIDENCE, 3, LABELS) + line_prompt([arrow("Docs", "Gate")])
+    text += RETRY_NOTE + SECOND_LOOK + WRONG_WORDS
     assert VISUAL_PROMPT_VERSION == "visual-v4"
     assert hashlib.sha256(text.encode("utf-8")).hexdigest() == PROMPT_SHA256
 

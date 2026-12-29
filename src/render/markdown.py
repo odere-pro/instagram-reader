@@ -15,6 +15,7 @@ PROOF_LABELS = {
     "spoken_only": "spoken claim only",
     "none": "none",
 }
+AI_LABEL = "**An AI model wrote this spec.** Check each item against its source tag."
 NOT_DEFINED = "not defined in source"
 GUESS = "a guess: the Reel has no speech"
 
@@ -215,4 +216,4 @@ def render_markdown(
     sections = [
         f"## {number}. {title}\n\n{body}\n" for number, (title, body) in enumerate(bodies, 1)
     ]
-    return "\n".join([f"# Reel spec: {info.id}\n", *sections])
+    return "\n".join([f"# Reel spec: {info.id}\n", f"{AI_LABEL}\n", *sections])

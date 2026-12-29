@@ -14,7 +14,9 @@ from config.settings import load_settings
 from evals import task
 from evals.stopping import StoppingClient, TimeIsOver
 from evals.support import Answer
-from gateway.llm import LlmResult, OllamaProvider, OpenRouterProvider
+from gateway.llm import OllamaProvider
+from gateway.openrouter import OpenRouterProvider
+from gateway.ports import LlmResult
 from kernel.models import Spec
 from spec import prompt as spec
 

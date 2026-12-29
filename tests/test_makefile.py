@@ -155,6 +155,9 @@ CHECK_TARGETS = [
     "lint-size",
     "lint-tests",
     "lint-layers",
+    "lint-links",
+    "lint-drift",
+    "lint-pii",
     "type",
     "test",
 ]
@@ -174,8 +177,12 @@ def test_check_runs_each_gate_in_order() -> None:
         "uv run python -m devkit_lints.lint_size",
         "uv run python -m devkit_lints.lint_tests",
         "uv run lint-imports",
+        "uv run python -m devkit_lints.lint_links",
+        "uv run python -m devkit_lints.lint_drift",
+        "uv run python -m devkit_privacy.scan",
         "uv run mypy src evals",
-        "uv run pytest -q --cov-fail-under=98",
+        "uv run pytest -q --cov-fail-under=98 --cov-report=json:out/coverage.json",
+        "uv run python -m tests.module_coverage out/coverage.json",
     ]
 
 
@@ -202,6 +209,15 @@ def test_devkit_toml_holds_the_gate_settings() -> None:
     assert config["lints"]["max_complexity"] == 10
     assert "worktrees" in config["lints"]["skip"]
     assert config["hooks"]["stop_check"] is True
+
+
+def test_verify_runs_the_project_tests_and_the_full_gate() -> None:
+    verify = tomllib.loads((ROOT / "devkit.toml").read_text(encoding="utf-8"))["verify"]
+    assert verify["full"] == "make check"
+    assert "uv run pytest -q --no-cov" in verify["python"]
+    commands = [line for value in verify.values() if isinstance(value, list) for line in value]
+    targets = {line.split()[1] for line in commands if line.startswith("make ")}
+    assert targets <= set(phony_targets())
 
 
 def test_pyproject_pins_the_kit_and_the_gate_tools() -> None:

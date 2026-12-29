@@ -1,7 +1,12 @@
 routes:
   openrouter:
+    base_url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_API_KEY
-  ollama: {}
+    provider:
+      zdr: true
+      data_collection: deny
+  ollama:
+    base_url: http://localhost:11434
 models:
   anthropic/claude-fable-5.2:
     route: openrouter

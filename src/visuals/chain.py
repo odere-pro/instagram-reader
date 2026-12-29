@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from gateway.ports import Provider
 from gateway.shape import CutAnswer
@@ -13,12 +13,16 @@ LIST_SHARE = 0.5
 
 
 class Line(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     start: str
     end: str
     line: Literal["yes", "no"]
 
 
 class Lines(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     answers: list[Line]
 
 

@@ -6,15 +6,14 @@ import httpx
 import pytest
 
 from config.fakes import fake_settings
+from config.settings import MAX_OUTPUT_TOKENS
 from gateway.llm import (
-    MAX_OUTPUT_TOKENS,
     FallbackProvider,
-    LlmResult,
     OllamaProvider,
-    OpenRouterProvider,
-    ProviderError,
     build_provider,
 )
+from gateway.openrouter import OpenRouterProvider, ProviderError
+from gateway.ports import LlmResult
 
 pytestmark = pytest.mark.req("RS-08")
 
@@ -96,7 +95,8 @@ def test_openrouter_asks_for_a_strict_answer_only_when_each_field_is_required(re
         return ok(request)
 
     part = {"type": "object", "properties": {"a": {}, "b": {}}, "required": required}
-    router(handler).complete("p", {"type": "object", "properties": {}, "$defs": {"Part": part}})
+    part["additionalProperties"] = False
+    router(handler).complete("p", {**part, "$defs": {"Part": part}})
     assert seen["body"]["response_format"]["json_schema"]["strict"] is strict
 
 
@@ -130,29 +130,6 @@ def test_ollama_call(tmp_path: Path):
     assert call["messages"][0]["content"] == "p"
     assert call["messages"][0]["images"] == [str(image)]
     assert (result.text, result.input_tokens, result.output_tokens) == ("local", 4, 5)
-    assert result.degraded is False
-
-
-def test_fallback_on_exception():
-    def handler(request):
-        raise httpx.ConnectError("boom")
-
-    result = fallback(handler).complete("p")
-    assert result.text == "local"
-    assert result.degraded is True
-
-
-def test_fallback_on_non_2xx():
-    def handler(request):
-        return httpx.Response(500, text="err")
-
-    result = fallback(handler).complete("p")
-    assert result.degraded is True
-
-
-def test_fallback_primary_ok_not_degraded():
-    result = fallback(ok).complete("p")
-    assert result.text == "hi"
     assert result.degraded is False
 
 
@@ -206,7 +183,7 @@ def test_ollama_stops_a_white_space_runaway_early():
 
 
 def test_recorded_provider_remembers_each_model_and_the_fallback():
-    from gateway.llm import LlmResult, Recorded
+    from gateway.llm import Recorded
 
     class Two:
         def __init__(self):
@@ -226,99 +203,6 @@ def test_recorded_provider_remembers_each_model_and_the_fallback():
     recorded.complete("p")
     assert recorded.models == ["m1", "m2"]
     assert recorded.degraded is True
-
-
-def status_handler(status: int, calls: list[int] | None = None):
-    def handler(request):
-        if calls is not None:
-            calls.append(status)
-        return httpx.Response(status, text=f"body {KEY}")
-
-    return handler
-
-
-def fallback(handler) -> FallbackProvider:
-    return FallbackProvider(router(handler), OllamaProvider("g", FakeOllama(), num_ctx=CONTEXT))
-
-
-@pytest.mark.parametrize(
-    ("status", "reason"),
-    [
-        (401, "OpenRouter status 401: the key is not valid"),
-        (402, "OpenRouter status 402: the account has no credit"),
-        (403, "OpenRouter status 403: the key has no access to the model"),
-        (404, "OpenRouter status 404: the model is not found"),
-        (429, "OpenRouter status 429: the rate limit is reached"),
-        (500, "OpenRouter status 500: the provider has an error"),
-        (503, "OpenRouter status 503: the provider has an error"),
-        (418, "OpenRouter status 418"),
-    ],
-)
-def test_fallback_keeps_the_reason_for_each_status(status: int, reason: str):
-    provider = fallback(status_handler(status))
-    assert provider.complete("p").degraded is True
-    assert provider.reasons == [reason]
-    assert KEY not in "".join(provider.reasons)
-
-
-def test_fallback_reason_for_a_timeout_and_for_no_connection():
-    def slow(request):
-        raise httpx.ReadTimeout("slow")
-
-    def dead(request):
-        raise httpx.ConnectError(f"no route {KEY}")
-
-    provider = fallback(slow)
-    provider.complete("p")
-    assert provider.reasons == ["OpenRouter did not answer in time"]
-    provider = fallback(dead)
-    provider.complete("p")
-    assert provider.reasons == ["OpenRouter cannot be reached"]
-
-
-def test_fallback_reason_for_an_unknown_error_is_its_type_only():
-    class Odd:
-        def complete(self, prompt, schema=None, images=()):
-            raise KeyError(f"secret {KEY}")
-
-    provider = FallbackProvider(Odd(), OllamaProvider("g", FakeOllama(), num_ctx=CONTEXT))
-    provider.complete("p")
-    assert provider.reasons == ["KeyError"]
-
-
-def test_fallback_lists_a_repeated_reason_one_time():
-    provider = fallback(status_handler(429))
-    provider.complete("p")
-    provider.complete("p")
-    assert provider.reasons == ["OpenRouter status 429: the rate limit is reached"]
-
-
-@pytest.mark.parametrize("status", [401, 402, 403, 404])
-def test_fallback_stops_asking_after_a_failure_that_cannot_heal(status: int):
-    calls: list[int] = []
-    provider = fallback(status_handler(status, calls))
-    for _ in range(3):
-        assert provider.complete("p").degraded is True
-    assert calls == [status]
-
-
-@pytest.mark.parametrize("status", [429, 500])
-def test_fallback_asks_again_after_a_failure_that_can_heal(status: int):
-    calls: list[int] = []
-    provider = fallback(status_handler(status, calls))
-    for _ in range(3):
-        provider.complete("p")
-    assert calls == [status, status, status]
-
-
-def test_recorded_gives_the_fallback_reasons():
-    from gateway.llm import Recorded
-
-    recorded = Recorded(fallback(status_handler(401)))
-    assert recorded.fallback_reasons == []
-    recorded.complete("p")
-    assert recorded.fallback_reasons == ["OpenRouter status 401: the key is not valid"]
-    assert Recorded(OllamaProvider("g", FakeOllama(), num_ctx=CONTEXT)).fallback_reasons == []
 
 
 def test_ollama_stops_a_repeated_word_runaway_early():

@@ -1,7 +1,7 @@
 import re
 
 from kernel.models import Claim, Evidence, Fact
-from spec.amounts import THOUSANDS, holds_value, missing_amounts, unit_differs
+from spec.amounts import IN_THOUSANDS, THOUSANDS, holds_value, missing_amounts, unit_differs
 from spec.match import holds
 from spec.number_words import LANGUAGE_LINE, speech_in_digits
 from spec.tags import evidence_texts
@@ -28,13 +28,19 @@ def fact_key(fact: Fact) -> tuple[str, str]:
     return same_text(fact.name), value if value.endswith(unit) else value + unit
 
 
+def holds_thousands(source: str, fact: Fact) -> bool:
+    return IN_THOUSANDS.match(fact.unit) is not None and holds(source, f"{fact.value}k")
+
+
 def supports(source: str, fact: Fact) -> bool:
-    return holds_value(source, fact.value) and not unit_differs(source, fact)
+    held = holds_value(source, fact.value) or holds_thousands(source, fact)
+    return held and not unit_differs(source, fact)
 
 
 def drop_remark(label: str, fact: Fact, sources: tuple[str, str]) -> str:
     if any(holds(source, fact.value) for source in sources):
-        return f"Dropped fact {label} {fact.unit!r}: the evidence gives the number another unit"
+        unit = f" {fact.unit!r}" if fact.unit else ""
+        return f"Dropped fact {label}{unit}: the evidence gives the number another unit"
     return f"Dropped fact {label}: the evidence does not hold the value"
 
 

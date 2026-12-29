@@ -11,12 +11,12 @@ from config.settings import Settings
 from fetch.cookies import read_cookies
 from fetch.ports import Downloader
 from kernel.models import ReelInfo
+from kernel.untrusted import comment_key
 
 LOG = logging.getLogger("reel2spec")
 HASHTAG = re.compile(r"#\w+")
 ERROR_ID = re.compile(r"\[[^\]]*\] [\w-]+: ")
 WALL_MARKS = ("--cookies", "login", "http error 401")
-NOT_LETTERS = re.compile(r"[^\w]+")
 RETRIES = 10
 FIRST_CLIP = "1"
 NO_CLIP = "No video formats found in this post"
@@ -90,7 +90,7 @@ def viewer_comments(raw: dict[str, Any]) -> list[str]:
     kept: dict[str, str] = {}
     for comment in raw.get("comments") or []:
         text = whole_text(comment.get("text"))
-        key = NOT_LETTERS.sub("", text).lower()
+        key = comment_key(text)
         if key and not author & names(comment.get("author"), comment.get("author_id")):
             kept.setdefault(key, text)
     return list(kept.values())

@@ -13,7 +13,9 @@ from devkit_evals.selection import Selection
 from config.settings import load_settings
 from evals.stopping import StoppingClient, go_on
 from evals.support import Answer
-from gateway.llm import LlmResult, OllamaProvider, OpenRouterProvider, Provider
+from gateway.llm import OllamaProvider
+from gateway.openrouter import OpenRouterProvider
+from gateway.ports import LlmResult, Provider
 from kernel.models import Evidence
 from spec.extract import extract_spec
 from spec.ground import ground_spec

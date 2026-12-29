@@ -29,13 +29,14 @@ A unit test cannot show that a model gives a good spec. The evals count recall a
 | `ingest_eval.py` | The ingest eval. Exit codes: 0 each bar passes, 1 a bar fails, 3 no installed voice for the language of a case |
 | `scorers.py` | The scorers of the spec eval |
 | `flow_scorers.py` | The scores of a flow case: the stages, the order, the links, and each stage or link that the case does not expect |
+| `matching.py` | `unmatched`: one item of the output answers one expected item. `best_pairs`: one insight answers one expected group |
 | `support.py` | `Answer`: the output of the task. The exact number check, the check of a cited line and the check of a claim. The number words come from `src/spec/number_words.py` |
 | `field_scorers.py` | The counted scores of the schema 4 fields: `field_totals` and `score_fields` |
 | `visual/cases.yaml` | The infographic data set: good cases with the wanted drawing, and bad cases that must give no drawing |
 | `visual/answers.yaml` | Good and bad answers of a model, with the misses that the scorer must name |
 | `visual_cases.py` | The loader and the frames of each case: the infographic that grows, the card over a ranking, the table that scrolls, the ad and the person |
 | `visual_paint.py` | The painter of a tier list, a table, a diagram and a screen |
-| `visual_eval.py` | The infographic eval: counts of the names, the arrows and the tiers. A lost drawing counts each wanted part as lost. It has no bar until the owner sets one |
+| `visual_eval.py` | The infographic eval: counts of the names, the arrows, the tiers and the cells of a table. A lost drawing counts each wanted part as lost. It has no bar until the owner sets one |
 | `spec_audit.py` | The audit of the written specs: each frame with no drawing, each second ranking and each name that the evidence does not hold |
 | `task.py` | The task of the spec eval |
 | `stopping.py` | `StoppingClient`: the client of the local model that ends an answer when the time of the case is over |

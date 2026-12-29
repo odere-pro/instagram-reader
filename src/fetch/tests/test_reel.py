@@ -49,6 +49,8 @@ def test_each_valid_form_gives_the_id_and_the_plain_link(value: str) -> None:
         f"https://notinstagram.com/reel/{ID}/",
         f"https://www.instagram.com/stories/{ID}/",
         "https://www.instagram.com/reel/ab/",
+        "A" * 65,
+        f"https://www.instagram.com/reel/{'A' * 65}/",
         f"https://www.instagram.com/reel/{ID}/extra/path",
     ],
 )

@@ -1,14 +1,13 @@
 import json
 from typing import Any
 
-KINDS: dict[str, type | tuple[type, ...]] = {
-    "object": dict,
-    "array": list,
-    "string": str,
-    "null": type(None),
-    "integer": (int, float, str),
-    "number": (int, float, str),
-    "boolean": (bool, int, float, str),
+from pydantic import TypeAdapter, ValidationError
+
+KINDS: dict[str, type] = {"object": dict, "array": list, "string": str, "null": type(None)}
+LOOSE: dict[str, TypeAdapter] = {
+    "integer": TypeAdapter(int),
+    "number": TypeAdapter(float),
+    "boolean": TypeAdapter(bool),
 }
 
 
@@ -41,13 +40,23 @@ def object_matches(value: dict, schema: dict, root: dict) -> bool:
     return all(matches(value[name], fields[name], root) for name in fields if name in value)
 
 
+def is_kind(value: Any, kind: str) -> bool:
+    if kind not in LOOSE:
+        return isinstance(value, KINDS.get(kind, object))
+    try:
+        LOOSE[kind].validate_json(json.dumps(value))
+    except ValidationError:
+        return False
+    return True
+
+
 def matches(value: Any, schema: dict, root: dict) -> bool:
     if "$ref" in schema:
         name = schema["$ref"].rsplit("/", 1)[-1]
         return matches(value, root["$defs"][name], root)
     if "anyOf" in schema:
         return any(matches(value, option, root) for option in schema["anyOf"])
-    if not isinstance(value, KINDS.get(schema.get("type", ""), object)):
+    if not is_kind(value, schema.get("type", "")):
         return False
     if "enum" in schema and value not in schema["enum"]:
         return False

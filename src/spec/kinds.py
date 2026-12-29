@@ -2,6 +2,7 @@ import re
 
 from kernel.models import Fact, Spec
 from spec.actions import NO_PROOF
+from spec.amounts import exact
 from spec.clean import plain
 from spec.tags import cited_tags, normal_tag
 
@@ -15,7 +16,7 @@ LAUNCH = re.compile(
     r"|\b(?:drops|launches|launching|restocked|on\s+sale)\s+(?:soon|now|today|tomorrow)\b"
     r"|\b(?<!\bhow to )(?:shop|buy|order|pre-?order)\s+(?:it\s+)?(?:now|here|today)\b"
 )
-MEASURE = re.compile(r"\s*(\d+(?:[.,]\d+)?)\s*(.*)")
+MEASURE = re.compile(r"\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:[.,]\d+)?)\s*(.*)")
 COMPARED = 2
 SIGN_UNITS = {"%": "percent"}
 LENGTH = re.compile(
@@ -69,7 +70,7 @@ def measure(fact: Fact) -> tuple[str, str]:
     found = MEASURE.fullmatch(fact.value)
     if not found:
         return "", ""
-    return found.group(1), unit_of(fact.unit) or unit_of(found.group(2))
+    return exact(found.group(1)), unit_of(fact.unit) or unit_of(found.group(2))
 
 
 def compared_units(facts: list[Fact]) -> dict[str, int]:

@@ -8,9 +8,10 @@ import pytest
 from config.fakes import fake_settings
 from fetch.fakes import FakeDownloader
 from gateway.llm import LlmResult, Recorded
-from kernel.models import Drawing, Insight, SpecFile, TierItem
-from pipeline.service import run
+from kernel.models import Drawing, Evidence, Insight, SpecFile, TierItem
+from pipeline.service import Steps, build_evidence, run
 from spec.fakes import ent, make_spec
+from spec.tags import source_tags
 
 pytestmark = pytest.mark.req("RS-24")
 
@@ -134,10 +135,20 @@ def made(tmp_path, monkeypatch) -> SimpleNamespace:
     monkeypatch.setattr("ocr.scenes.default_engine", lambda: read_screen)
     model = Model()
     settings = fake_settings(specs_dir=tmp_path / "specs", work_dir=tmp_path / "work")
-    path = run(URL, settings, tmp_path / "run", Recorded(model), Quiet())
+    packs: list[Evidence] = []
+
+    def kept_evidence(*args, **kwargs) -> Evidence:
+        packs.append(build_evidence(*args, **kwargs))
+        return packs[-1]
+
+    steps = Steps(build_evidence=kept_evidence)
+    path = run(URL, settings, tmp_path / "run", Recorded(model), Quiet(), steps=steps)
     made = SpecFile.model_validate_json(path.with_suffix(".json").read_text())
-    pack = path.with_suffix(".evidence.txt").read_text().splitlines()
-    return SimpleNamespace(path=path, file=made, pack=pack, model=model, reads=reads)
+    proof = path.with_suffix(".evidence.txt").read_text().splitlines()
+    pack = packs[0].text.splitlines()
+    return SimpleNamespace(
+        path=path, file=made, pack=pack, proof=proof, model=model, reads=reads
+    )
 
 
 def test_the_real_steps_turn_a_reel_into_a_spec(made) -> None:
@@ -150,6 +161,15 @@ def test_the_real_steps_turn_a_reel_into_a_spec(made) -> None:
     assert "[ASR 00:05] The A tier holds Oak 7." in made.pack
     assert "[COMMENT 1] It runs on 8 GB" in made.pack
     assert json.loads((made.path.parent / "schema.json").read_text())["title"] == "SpecFile"
+
+
+@pytest.mark.req("RS-12")
+def test_the_saved_evidence_holds_only_the_lines_that_the_spec_cites(made) -> None:
+    cited = "".join(tag.upper() for tag in source_tags(made.file.spec))
+    tags = {line.split("] ")[0] + "]" for line in made.proof[1:-1]}
+    assert set(made.proof) < set(made.pack)
+    assert tags - {"[LANG]"} and all(tag.upper() in cited for tag in tags - {"[LANG]"})
+    assert "[ASR 00:05] The A tier holds Oak 7." not in made.proof
 
 
 @pytest.mark.req("RS-07")

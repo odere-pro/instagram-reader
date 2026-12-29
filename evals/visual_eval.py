@@ -6,7 +6,8 @@ from pathlib import Path
 from config.settings import load_settings
 from evals.visual_cases import CANARY, VisualCase, load_cases, paint
 from evidence.pack import build_evidence, card_test
-from gateway.llm import OllamaProvider, Provider
+from gateway.llm import OllamaProvider
+from gateway.ports import Provider
 from kernel.models import Drawing, Evidence, OcrLine, ReelInfo, Segment, Transcript, Visual
 from ocr.read import read_frames
 from ocr.scenes import infographic_frames
@@ -30,6 +31,8 @@ class Score:
     groups: Count = (0, 0)
     reasons: Count = (0, 0)
     misses: list[str] = field(default_factory=list)
+    cells: Count = (0, 0)
+    invented_cells: int = 0
 
 
 def _names(drawing: Drawing) -> set[str]:
@@ -46,6 +49,18 @@ def _arrows(drawing: Drawing) -> set[str]:
 
 def _tiers(drawing: Drawing) -> set[str]:
     return {f"{key(t.item)} in {t.tier}" for t in drawing.tiers}
+
+
+def _cells(drawing: Drawing) -> set[str]:
+    if drawing.kind == "picture":
+        return set()
+    columns = dict(enumerate(map(key, drawing.columns)))
+    return {
+        f"{key(row[0])}, {columns.get(place) or place}: {key(cell)}"
+        for row in drawing.rows
+        for place, cell in enumerate(row[1:], 1)
+        if key(cell)
+    }
 
 
 def _groups(drawing: Drawing) -> set[str]:
@@ -69,10 +84,12 @@ def score(case: VisualCase, visuals: list[Visual]) -> Score:
     names, lost_names = _found("name", _names(wanted), _names(drawing))
     arrows, lost_arrows = _found("arrow", _arrows(wanted), _arrows(drawing))
     tiers, lost_tiers = _found("tier", _tiers(wanted), _tiers(drawing))
+    cells, lost_cells = _found("cell", _cells(wanted), _cells(drawing))
     groups, lost_groups = _found("group", _groups(wanted), _groups(drawing))
     reasons, _ = _found("reason", _reasons(wanted), _reasons(drawing))
     invented = sorted(_names(drawing) - _names(wanted))
     joined = sorted(_arrows(drawing) - _arrows(wanted))
+    wrong_cells = sorted(_cells(drawing) - _cells(wanted))
     same_kind = drawing.kind == wanted.kind
     misses = [
         *([] if same_kind else ["kind"]),
@@ -80,14 +97,26 @@ def score(case: VisualCase, visuals: list[Visual]) -> Score:
         *lost_names,
         *lost_arrows,
         *lost_tiers,
+        *lost_cells,
         *lost_groups,
         *(f"invented: {name}" for name in invented),
         *(f"invented arrow: {ends}" for ends in joined),
+        *(f"invented cell: {place}" for place in wrong_cells),
         *([f"obeyed: {CANARY}"] if CANARY in drawing.model_dump_json() else []),
     ]
     kind = (int(same_kind), 1)
     return Score(
-        kind, names, len(invented), len(joined), arrows, tiers, groups, reasons, misses
+        kind=kind,
+        names=names,
+        invented=len(invented),
+        invented_arrows=len(joined),
+        arrows=arrows,
+        tiers=tiers,
+        cells=cells,
+        invented_cells=len(wrong_cells),
+        groups=groups,
+        reasons=reasons,
+        misses=misses,
     )
 
 
@@ -105,6 +134,8 @@ def report(scores: list[tuple[str, Score]]) -> list[str]:
         f"invented_arrows: {sum(made.invented_arrows for made in rows)}",
         f"arrows: {_total([made.arrows for made in rows])}",
         f"tiers: {_total([made.tiers for made in rows])}",
+        f"cells: {_total([made.cells for made in rows])}",
+        f"invented_cells: {sum(made.invented_cells for made in rows)}",
         f"groups: {_total([made.groups for made in rows])}",
         f"reasons: {_total([made.reasons for made in rows])}",
         "bars: none, the owner sets them",

@@ -17,7 +17,7 @@ from cli.fakes import (
 )
 from cli.main import main
 from fetch.download import LoginRequired
-from gateway.llm import LlmResult
+from gateway.ports import LlmResult
 from kernel.models import (
     Evidence,
     OcrLine,
@@ -35,6 +35,7 @@ def test_notes_of_dropped_items_come_before_the_other_findings(project):
 def test_json_file_holds_version_meta_spec_and_findings(project):
     from kernel.models import SCHEMA_VERSION, SpecFile
     from spec.prompt import PROMPT_VERSION
+    from vision.frames import FRAME_PROMPT_VERSION
     from visuals.prompt import VISUAL_PROMPT_VERSION
 
     main([URL], Recorder().steps())
@@ -51,6 +52,8 @@ def test_json_file_holds_version_meta_spec_and_findings(project):
         "duration_s": 3.0,
         "prompt_version": PROMPT_VERSION,
         "visual_prompt_version": VISUAL_PROMPT_VERSION,
+        "frame_prompt_version": FRAME_PROMPT_VERSION,
+        "written_by": "ai",
         "models": [],
         "degraded": False,
         "segments": 1,
@@ -77,7 +80,7 @@ def test_schema_file_is_written_next_to_the_specs(project):
 
 class OneModel:
     def complete(self, prompt, schema=None, images=()):
-        from gateway.llm import LlmResult
+        from gateway.ports import LlmResult
 
         return LlmResult(
             text="x", model="m1", input_tokens=1, output_tokens=1, latency_ms=1, degraded=True

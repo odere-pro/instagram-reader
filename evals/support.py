@@ -17,6 +17,7 @@ PACK_LINE = re.compile(r"^(\[[^\]]+\]) ?(.*)$", re.MULTILINE)
 SPOKEN = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*")
 LANGUAGE_TAG = "LANG"
 ENGLISH = "en"
+CLAIM_SHARE = 0.5
 SPOKEN_NUMBERS = {word: n for words in NUMBER_WORDS.values() for word, n in words.items()}
 
 
@@ -76,7 +77,9 @@ def claim_supported(claim: Claim, evidence: str, same_language: bool) -> bool:
         return False
     known = set(WORD.findall(text))
     parts = [set(WORD.findall(part.lower())) for part in SENTENCE_END.split(claim.claim)]
-    return not same_language or all(words & known for words in parts if words)
+    return not same_language or all(
+        len(words & known) >= CLAIM_SHARE * len(words) for words in parts
+    )
 
 
 def score_support(spec: Spec, evidence: str) -> tuple[dict[str, Count], list[str]]:

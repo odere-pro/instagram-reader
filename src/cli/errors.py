@@ -10,9 +10,10 @@ from config.settings import COOKIES_NAME, KEY_NAME, Settings
 from fetch.cookies import BadCookies
 from fetch.download import CookiesRefused, LoginRequired, error_text
 from fetch.reel import BadReel
-from gateway.llm import MissingKey, ProviderError
+from gateway.llm import MODEL_ERRORS, MissingKey, ResponseError
+from gateway.openrouter import ProviderError
 from gateway.shape import CutAnswer, FullContext
-from gateway.transport import MODEL_ERRORS, ConnectError, ResponseError, TimeoutException
+from gateway.transport import ConnectError, TimeoutException
 from spec.extract import ATTEMPTS
 
 FFMPEG_FIX = "Install it: brew install ffmpeg"
@@ -36,6 +37,7 @@ CONTEXT_FIX = "Set a larger ollama_num_ctx in reel2spec.toml"
 NETWORK_FIX = "Check the network, then run again"
 SAVE_FIX = "Free some disk space and give yourself write access to work_dir"
 
+VALUE_MARKS = re.compile(r"[=;%]")
 VIDEO_TOOLS = ("ffmpeg", "ffprobe")
 COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 FILE_OR_LINK = re.compile(r"""(?<!\w)(['"])[^'"]*/[^'"]*\1|\S*/\S*""")
@@ -77,10 +79,21 @@ class Problem:
     fix: str
 
 
+def path_text(path: Path) -> str:
+    is_path = not VALUE_MARKS.search(str(path)) and (path.suffix or len(path.parts) > 1)
+    return str(path) if is_path else "the given path"
+
+
+def is_there(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
 class MissingCookies(Exception):
     def __init__(self, path: Path) -> None:
-        super().__init__(f"No cookies file at {path}")
-        self.path = path
+        super().__init__(f"No cookies file at {path_text(path)}")
 
 
 class BadFolder(Exception):

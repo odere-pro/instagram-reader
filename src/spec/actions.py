@@ -17,7 +17,7 @@ BUILD_CRITERION = "The prototype gives each result of the source: "
 
 
 def undefined_terms(spec: Spec) -> list[str]:
-    return [term.term for term in spec.terms if term.status == "not_defined"]
+    return [term.term for term in spec.terms if not term.definition.strip()]
 
 
 def with_build(spec: Spec) -> list[NextAction]:

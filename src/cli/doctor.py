@@ -1,10 +1,11 @@
 import os
 import shutil
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from cli.errors import (
     COOKIES_FIX,
@@ -14,13 +15,18 @@ from cli.errors import (
     OLLAMA_FIX,
     READ_FIX,
     SETTINGS_FIX,
+    is_there,
     model_fix,
+    path_text,
 )
 from cli.report import settings_text
 from config.settings import KEY_NAME, Settings, UnreadableFile, key_source, load_settings
-from gateway.transport import MODEL_ERRORS, model_context, pulled_models
+from gateway.llm import MODEL_ERRORS, model_context, pulled_models
 
 State = Literal["ok", "miss", "note"]
+HOST_NAME = "OLLAMA_HOST"
+HOST_FIX = "Unset OLLAMA_HOST to keep the evidence on this machine"
+LOCAL_HOSTS = ("", "localhost", "127.0.0.1", "::1", "0.0.0.0")  # noqa: S104
 CONTEXT_NAME = "ollama_num_ctx"
 NO_OUTSIDE_CALL = "No call to Instagram or OpenRouter was made."
 
@@ -47,6 +53,7 @@ class Probes:
     model_context: Callable[[str], int] = model_context
     writable: Callable[[Path], bool] = can_write
     key_source: Callable[[], str] = key_source
+    remote_host: Callable[[], str] = lambda: remote_host(os.environ)
 
 
 def tool_check(name: str, probes: Probes) -> Check:
@@ -110,9 +117,23 @@ def cookies_check(settings: Settings) -> Check:
     path = settings.cookies_path
     if path is None:
         return Check("note", "cookies file", "not set. Only a login wall needs it")
-    if path.is_file():
+    if is_there(path):
         return Check("ok", "cookies file", f"found at {path}")
-    return Check("miss", "cookies file", f"no file at {path}", COOKIES_FIX)
+    return Check("miss", "cookies file", f"no file at {path_text(path)}", COOKIES_FIX)
+
+
+def remote_host(env: Mapping[str, str]) -> str:
+    value = env.get(HOST_NAME, "").strip()
+    host = urlsplit(value if "//" in value else f"//{value}").hostname or ""
+    return "" if host in LOCAL_HOSTS else host
+
+
+def host_checks(probes: Probes) -> list[Check]:
+    host = probes.remote_host()
+    if not host:
+        return []
+    detail = f"names {host}. The evidence and the frames leave this machine"
+    return [Check("note", HOST_NAME, detail, HOST_FIX)]
 
 
 def checks(settings: Settings, probes: Probes) -> list[Check]:
@@ -120,6 +141,7 @@ def checks(settings: Settings, probes: Probes) -> list[Check]:
         tool_check("ffmpeg", probes),
         tool_check("ffprobe", probes),
         *model_checks(settings, probes),
+        *host_checks(probes),
         context_check(settings, model_limit(settings, probes)),
         folder_check(settings.specs_dir, probes),
         folder_check(settings.work_dir, probes),
