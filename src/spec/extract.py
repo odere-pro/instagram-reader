@@ -7,6 +7,7 @@ from gateway.ports import Provider
 from gateway.shape import CutAnswer
 from kernel.models import CommentNote, Entity, Evidence, Spec
 from spec.clean import drop_placeholders, is_placeholder, kept, tidy_fields
+from spec.definitions import settled_terms
 from spec.names import entity_of, left_out
 from spec.orders import without_orders
 from spec.prompt import SUMMARY_FIELD, build_prompt, comment_prompt, name_prompt
@@ -124,7 +125,10 @@ def extract_spec(evidence: Evidence, provider: Provider) -> Spec:
     own = without_comments(asked)
     spec = fill_gaps(first_answer(own, provider, schema), own, provider, schema)
     spec = spec.model_copy(
-        update={"entities": [*spec.entities, *caption_entities(spec, own, provider)]}
+        update={
+            "entities": [*spec.entities, *caption_entities(spec, own, provider)],
+            "terms": settled_terms(spec.terms, own, provider),
+        }
     )
     notes = comment_notes(asked, provider) if asked != own else []
     return spec.model_copy(update={"comment_notes": notes})

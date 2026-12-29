@@ -4,6 +4,7 @@ from difflib import SequenceMatcher
 from kernel.models import Arrow, Box, Drawing, Evidence, Insight, TierItem
 from kernel.tiers import TIER_NAME, are_options
 from spec.number_words import speech_in_digits
+from visuals.groups import aligned
 
 TIER_ORDER = "SABCDEF"
 MIN_BOXES = 2
@@ -165,6 +166,9 @@ def _table(drawing: Drawing, evidence: Evidence) -> Checked:
     columns = _header(columns, rows)
     width = max(len(row) for row in [columns, *rows])
     rows = [_padded(row, width) for row in rows]
+    if not any(columns):
+        rows = aligned(rows)
+        width = len(rows[0])
     columns = _padded(columns, width)
     used = _used_columns(columns, rows)
     if not used or len(used) > MAX_COLUMNS:

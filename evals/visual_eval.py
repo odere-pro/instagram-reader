@@ -1,6 +1,7 @@
 import argparse
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import accumulate
 from pathlib import Path
 
 from config.settings import load_settings
@@ -51,13 +52,18 @@ def _tiers(drawing: Drawing) -> set[str]:
     return {f"{key(t.item)} in {t.tier}" for t in drawing.tiers}
 
 
+def _or_last(last: str, name: str) -> str:
+    return name or last
+
+
 def _cells(drawing: Drawing) -> set[str]:
     if drawing.kind == "picture":
         return set()
     columns = dict(enumerate(map(key, drawing.columns)))
+    names = list(accumulate([key(row[0]) for row in drawing.rows], _or_last))
     return {
-        f"{key(row[0])}, {columns.get(place) or place}: {key(cell)}"
-        for row in drawing.rows
+        f"{name}, {columns.get(place) or place}: {key(cell)}"
+        for name, row in zip(names, drawing.rows, strict=True)
         for place, cell in enumerate(row[1:], 1)
         if key(cell)
     }

@@ -29,7 +29,7 @@ def test_the_data_set_holds_good_and_bad_cases_and_answers():
         assert sum(answer.want == wanted for answer in ANSWERS) >= 3
     assert all((case.want == "good") == (case.drawing is not None) for case in CASES)
     kinds = {case.drawing.kind for case in CASES if case.drawing}
-    assert kinds == {"tier_list", "table", "diagram", "picture"}
+    assert kinds == {"tier_list", "table", "chart", "diagram", "picture"}
 
 
 @pytest.mark.parametrize("answer", ANSWERS, ids=lambda a: f"{a.want}: {a.about}")

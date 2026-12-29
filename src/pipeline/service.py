@@ -32,6 +32,7 @@ from transcribe.whisper import transcribe
 from vision.frames import FRAME_PROMPT_VERSION, choose_frames, describe_frames
 from visuals.check import without_rankings
 from visuals.draw import draw_visuals
+from visuals.gains import explained_gains
 from visuals.prompt import VISUAL_PROMPT_VERSION
 
 FALLBACK_NOTE = "The fallback model answered"
@@ -157,10 +158,11 @@ def run(
     checks = steps.check_spec(spec, evidence)
     grounded = spec.insights
     insights, copies = without_rankings(grounded, drawings)
-    spec = spec.model_copy(update={"insights": insights})
+    claims, gains = explained_gains(spec.claims, drawings)
+    spec = spec.model_copy(update={"insights": insights, "claims": claims})
     dropped = about_kept(dropped, grounded, insights)
     checks = about_kept(checks, grounded, insights)
-    findings = [*dropped, *copies, *checks, *notes_of_drawings]
+    findings = [*dropped, *copies, *gains, *checks, *notes_of_drawings]
     if provider.degraded:
         findings.append(f"{FALLBACK_NOTE}: {fallback_text(provider)}")
     meta = Meta(

@@ -7,6 +7,7 @@ from config.fakes import fake_settings
 from config.settings import Settings
 from gateway.llm import Recorded
 from kernel.models import (
+    Claim,
     Drawing,
     Insight,
     ReelInfo,
@@ -69,6 +70,30 @@ def test_an_infographic_gives_a_screenshot_next_to_the_spec(settings, run_dir) -
     assert "a drawing note" in made.findings
     assert "No insight" not in made.findings
     assert made.meta.visual_prompt_version == VISUAL_PROMPT_VERSION
+
+
+@pytest.mark.req("RS-36")
+def test_a_gain_names_the_rows_of_the_chart_that_give_it(settings, run_dir) -> None:
+    rows = [["Oak 5", "Plain", "61.5"], ["", "Pruned", "70.0"], ["", "Pruned twice", "74.5"]]
+    fake = FakeSteps([], None)
+    fake.visuals = [
+        Visual(frame=2, image="", drawing=Drawing(kind="chart", title="Bench", rows=rows))
+    ]
+    (run_dir / "f2.jpg").write_bytes(b"picture")
+    claim = Claim(
+        claim="Pruned gives a large gain",
+        metric="gain",
+        baseline="Plain",
+        pass_threshold="+13.0",
+        how_to_verify="Compare Plain with Pruned",
+        source_tag="[OCR f2]",
+    )
+    given = SPEC.model_copy(update={"claims": [claim]})
+    steps = replace(steps_of(fake), extract_spec=lambda evidence, provider: given)
+    run(URL, settings, run_dir, Recorded(Base()), Events(), steps=steps)
+    made = SpecFile.model_validate_json((settings.specs_dir / "abc123.json").read_text())
+    assert "'Pruned twice' (74.5) with 'Plain' (61.5)" in made.spec.claims[0].how_to_verify
+    assert any("the gain 13.0 compares" in finding for finding in made.findings)
 
 
 @pytest.mark.req("RS-12")

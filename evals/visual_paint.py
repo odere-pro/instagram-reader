@@ -152,6 +152,18 @@ def _card(pen: Pen, drawing: Drawing) -> None:
         write(pen, (100, 380 + 150 * row), value, 44)
 
 
+def _groups(pen: Pen, drawing: Drawing) -> None:
+    top = 220
+    for group, label, value in drawing.rows:
+        if group:
+            write(pen, (40, top + 30), group, 36)
+            top += 100
+        write(pen, (60, top), label, 26)
+        pen.rectangle((270, top, 270 + int(float(value) * 4), top + 40), fill="orange")
+        write(pen, (600, top), value, 30)
+        top += 80
+
+
 def cover(pen: Pen, text: str) -> None:
     pen.rounded_rectangle((200, 470, 600, 760), 20, fill="purple", outline=INK, width=4)
     pen.text((230, 590), text, fill="white", font=ImageFont.load_default(44))
@@ -162,6 +174,7 @@ SPECIAL = {
     "terminal": _terminal,
     "line-chart": _line_chart,
     "card": _card,
+    "groups": _groups,
 }
 
 
