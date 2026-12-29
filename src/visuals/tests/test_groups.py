@@ -116,6 +116,25 @@ def test_a_gain_names_the_two_rows_that_give_it() -> None:
     assert len(findings) == 1 and "'Pruned twice'" in findings[0]
 
 
+BOTH = "Compare the total gain of Oak 5 and Elm on the tree bench"
+
+
+@pytest.mark.parametrize("end", ["", "."])
+def test_a_claim_about_two_groups_keeps_its_own_check(end: str) -> None:
+    given = claim(claim="Oak 5 gains more than Elm", baseline="Elm gain", how_to_verify=BOTH + end)
+    made, findings = explained_gains([given], [chart()])
+    assert made[0].how_to_verify == (
+        f"{BOTH}. The gain 13.0 compares 'Pruned twice' (74.5) with 'Plain' (61.5) for Oak 5"
+    )
+    assert len(findings) == 1
+
+
+def test_two_groups_with_one_first_word_need_their_full_names() -> None:
+    rows = [["Oak 5", *ALIGNED[0][1:]], *ALIGNED[1:3], ["Oak 6", *ALIGNED[3][1:]], *ALIGNED[4:6]]
+    made, _ = explained_gains([claim()], [chart(rows)])
+    assert made[0].how_to_verify.startswith("Compare 'Pruned twice' (74.5)")
+
+
 @pytest.mark.parametrize(
     "fields",
     [

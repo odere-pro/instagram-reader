@@ -7,6 +7,8 @@ from spec.number_words import LANGUAGE_LINE, speech_in_digits
 from spec.tags import evidence_texts
 
 PACK_MARKS = ("<evidence>", "</evidence>", LANGUAGE_LINE)
+CELL_BREAK = " | "
+LEAST_CUTS = 2
 SEPARATORS = re.compile(r"[\s_]+|(?<=[^\W\d_])-(?=[^\W\d_])|[.,;:]+$")
 
 
@@ -37,27 +39,49 @@ def supports(source: str, fact: Fact) -> bool:
     return held and not unit_differs(source, fact)
 
 
-def is_cut(fact: Fact, whole: Fact) -> bool:
-    short, longer = fact.value.strip(), whole.value.strip()
-    if fact.kind != whole.kind or same_text(fact.name) != same_text(whole.name):
+def readings(value: str, source: str) -> list[str]:
+    start = re.escape(value.strip().lower())
+    lines = source.lower().replace(CELL_BREAK, " ")
+    found = re.findall(rf"^{start}\S*", lines, re.MULTILINE)
+    return sorted({text.rstrip(".") for text in found}, key=len)
+
+
+def is_covered(value: str, source: str) -> bool:
+    seen = readings(value, source)
+    if not seen:
         return False
-    return short != longer and longer.startswith(short) and longer[len(short)].isalnum()
+    whole = seen[-1]
+    inside = [
+        text
+        for text in seen[:-1]
+        if whole.startswith(text) and text[-1].isalpha() and whole[len(text)].isalpha()
+    ]
+    return len(inside) >= LEAST_CUTS
+
+
+def is_cut(fact: Fact, whole: Fact, source: str) -> bool:
+    short, longer = fact.value.strip(), whole.value.strip()
+    if short == longer or not longer.startswith(short) or not longer[len(short)].isalnum():
+        return False
+    return same_text(fact.name) == same_text(whole.name) or is_covered(short, source)
 
 
 def whole_text(value: str, source: str) -> str:
-    found = re.findall(rf"{re.escape(value.strip())}\S*", source)
-    return max((value, *found), key=len)
+    seen = [text for text in readings(value, source) if len(text) > len(value.strip())]
+    if len(seen) > 1 and seen[-1][:-1] == seen[-2]:
+        seen.pop()
+    return seen[-1] if seen else value
 
 
 def without_cut_commands(facts: list[Fact], source: str) -> tuple[list[Fact], list[str]]:
     commands = [fact for fact in facts if fact.kind == "command"]
-    cut = [fact for fact in commands if any(is_cut(fact, one) for one in commands)]
+    cut = [fact for fact in commands if any(is_cut(fact, one, source) for one in commands)]
     kept: list[Fact] = []
     remarks: list[str] = []
     for fact in facts:
         if fact in cut:
             continue
-        if any(is_cut(one, fact) for one in cut):
+        if fact in commands and any(is_cut(one, fact, source) for one in cut):
             fact = fact.model_copy(update={"value": whole_text(fact.value, source)})
             remarks.append(f"The screen cuts the command {fact.value!r}: check the frame")
         kept.append(fact)
