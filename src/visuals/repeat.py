@@ -79,9 +79,19 @@ def holds(later: Drawing, first: Drawing, share: float = 1) -> bool:
     return bool(parts) and later.kind == first.kind and held >= share * len(parts)
 
 
+def _ranks(whole: Drawing, row: TierItem) -> bool:
+    name = key(row.item)
+    items = [key(other.item) for other in whole.tiers if other.tier == row.tier]
+    return any(_same(name, item) for item in items) or (
+        len(name) > MIN_CUT and any(item.startswith(name) for item in items)
+    )
+
+
 def part_of(whole: Drawing, part: Drawing) -> bool:
-    ranked = whole.kind == part.kind == "tier_list"
-    return ranked and len(whole.tiers) > len(part.tiers) and holds(whole, part, PART_SHARE)
+    ranked = whole.kind == part.kind == "tier_list" and len(whole.tiers) > len(part.tiers)
+    if not ranked or not part.tiers:
+        return False
+    return sum(_ranks(whole, row) for row in part.tiers) >= PART_SHARE * len(part.tiers)
 
 
 def _same_row(row: list[str], other: list[str]) -> bool:

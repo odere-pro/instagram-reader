@@ -159,7 +159,10 @@ def _table(drawing: Drawing, evidence: Evidence) -> Checked:
     rows = [row for row in rows if any(plain(cell) for cell in row)]
     if not rows:
         return None, []
-    columns = _header([_tidy(column) for column in drawing.columns], rows)
+    columns = [_tidy(column) for column in drawing.columns]
+    if len(rows) > MIN_ROWS and any(columns) and [*map(key, columns)] == [*map(key, rows[0])]:
+        rows = rows[1:]
+    columns = _header(columns, rows)
     width = max(len(row) for row in [columns, *rows])
     rows = [_padded(row, width) for row in rows]
     columns = _padded(columns, width)

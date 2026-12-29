@@ -6,7 +6,7 @@ from kernel.models import Drawing, Insight
 from visuals.check import checked, shows, without_rankings
 from visuals.draw import draw_visuals
 from visuals.fakes import EVIDENCE, FakeProvider, tier_list
-from visuals.repeat import continues, joined, replaces, tells
+from visuals.repeat import continues, joined, part_of, replaces, tells
 
 pytestmark = pytest.mark.req("RS-36")
 
@@ -140,3 +140,35 @@ def test_a_table_with_yes_and_no_for_marks_is_shown_by_its_frame() -> None:
     assert shows(made, "Orbix | Zento\nOffline\nExport\nSharing")
     assert not shows(made, "Another page of text")
     assert not shows(table(("yes", "no"), ("no", "yes")), "Another page")
+
+
+FULL = tier_list(
+    ("S", "Alder 5 Pro", ""), ("A", "Birch 2 Mini", ""), ("A", "Hazel 3", ""), ("B", "Cedar", ""),
+    ("C", "Linden 2 Small", ""),
+)
+
+
+@pytest.mark.parametrize(
+    ("early", "is_part"),
+    [
+        ((("S", "Alder 5 Pro"), ("A", "Birch"), ("B", "Ceda"), ("C", "Linde")), True),
+        ((("S", "Alder 5 Pro"), ("B", "Birch"), ("A", "Ceda"), ("S", "Linde")), False),
+        ((("S", "Alder 5 Pro"), ("A", "Bi"), ("B", "Ce")), False),
+        ((("S", "Maple"), ("A", "Willow"), ("B", "Ceda")), False),
+        ((), False),
+    ],
+    ids=["cut names", "other tiers", "two letters", "other items", "empty"],
+)
+def test_an_early_ranking_with_cut_names_is_a_part_of_the_full_one(early, is_part) -> None:
+    assert part_of(FULL, tier_list(*((tier, item, "") for tier, item in early))) is is_part
+
+
+def test_a_first_row_that_repeats_the_column_names_is_no_row() -> None:
+    rows = [("area", "finds"), ("Gate", "acid"), ("Model A", "flow"), ("Model B", "sun")]
+    made = kept(table(*rows, columns=("Area", "Finds")))
+    assert (made.columns, made.rows) == (["Area", "Finds"], [list(row) for row in rows[1:]])
+
+
+def test_a_table_with_no_column_names_keeps_its_first_row() -> None:
+    rows = [("Gate", "acid"), ("Model A", "flow"), ("Model B", "sun")]
+    assert kept(table(*rows)).rows == [list(row) for row in rows]
