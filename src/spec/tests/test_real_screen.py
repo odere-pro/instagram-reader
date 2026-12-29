@@ -33,11 +33,32 @@ def test_one_command_that_the_screen_cuts_is_one_fact_with_a_finding() -> None:
     assert ["cut" in r and "$ zento-setu" in r for r in remarks if "command" in r] == [True]
 
 
+COVERED = pack(
+    "[OCR f1] $ | zento",
+    "[OCR f2] $ zento2-se",
+    "[OCR f3] $ zento2-set.",
+    "[OCR f4] $ zento2-setu",
+    "[OCR f5] $ zento2-setur",
+)
+
+
+def test_the_parts_of_a_covered_command_with_three_names_are_one_fact() -> None:
+    given = [
+        command("$ zento", "[OCR f1]", "zento command"),
+        command("$ zento2-se", "[OCR f2]", "zento2-se command"),
+        command("$ zento2-set", "[OCR f3]", "zento2-set command"),
+    ]
+    spec, remarks = grounded(COVERED, facts=given)
+    assert [f.value for f in spec.facts] == ["$ zento2-setu"]
+    assert sum("cuts the command" in remark for remark in remarks) == 1
+
+
 @pytest.mark.parametrize(
     ("first", "second", "names"),
     [
         ("npm run", "npm run build", ("zento", "zento")),
         ("python", "python3", ("one", "two")),
+        ("git", "github", ("one", "two")),
         ("$ zento-a", "$ zento-b", ("zento", "zento")),
     ],
 )

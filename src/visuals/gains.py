@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import permutations
@@ -34,6 +35,20 @@ def _values(drawings: list[Drawing]) -> set[Decimal]:
     return {v for d in drawings for values in series(d).values() for _, v in values}
 
 
+def _short_names(drawings: list[Drawing]) -> set[str]:
+    groups = {group for drawing in drawings for group in series(drawing)}
+    first = Counter(group.split()[0] for group in groups)
+    return {name if first[name := group.split()[0]] == 1 else group for group in groups}
+
+
+def _new_check(claim: Claim, gain: Gain, size: Decimal, drawings: list[Drawing]) -> str:
+    told = " ".join((claim.claim, claim.baseline, claim.how_to_verify))
+    own = claim.how_to_verify.strip().rstrip(".")
+    if own and sum(holds(told, name) for name in _short_names(drawings)) > 1:
+        return f"{own}. The gain {size} compares {gain.text}"
+    return f"Compare {gain.text}: the difference is {size}"
+
+
 def _wrong_gain(claim: Claim, drawings: list[Drawing]) -> tuple[Gain, Decimal] | None:
     text = " ".join((claim.claim, claim.metric, claim.baseline, claim.pass_threshold))
     given = [Decimal(a.number) for a in amounts(claim.pass_threshold) if a.number.count(".") < 2]
@@ -60,7 +75,7 @@ def explained_gains(
                 f"Changed how to verify the claim {claim.claim!r}: "
                 f"the gain {size} compares {gain.text}"
             )
-            how = f"Compare {gain.text}: the difference is {size}"
+            how = _new_check(claim, gain, size, drawings)
             claim = claim.model_copy(update={"how_to_verify": how})
         made.append(claim)
     return made, findings
