@@ -220,6 +220,22 @@
       - [NAME, Alder Grove]
       - [ROLE, Gardener]
       - [COMPANY, Tree Works]
+- id: chart-with-groups
+  want: good
+  about: A bar chart with two groups keeps each value next to its label and its group
+  layout: groups
+  speech:
+    - Two trees took the same test three times.
+  drawing:
+    kind: chart
+    title: Tree bench
+    rows:
+      - [Oak 5, Plain, "61.5"]
+      - ["", Pruned, "70.0"]
+      - ["", Pruned twice, "74.5"]
+      - [Elm 3 Fast, Plain, "68.0"]
+      - ["", Pruned, "72.0"]
+      - ["", Pruned twice, "75.0"]
 - id: app-screen
   want: good
   about: The screen of an app is a picture, and no table is made up from its labels

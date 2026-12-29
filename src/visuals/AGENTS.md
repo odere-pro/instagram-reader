@@ -20,6 +20,8 @@ A reader checks a spec by eye. A diagram or a tier list in one line of text is n
 | `draw.py` | `draw_visuals`: one model call for each frame, at most `ATTEMPTS` tries |
 | `chain.py` | `seen_arrows`: a yes or no question for each arrow of a plain chain, because the model joins the names of a list |
 | `check.py` | `checked`: the rules for each kind. `without_rankings`: the tier table replaces the ranking insights |
+| `groups.py` | `aligned`: the rows of a chart with groups, each value in one column. `series`: the values of each group |
+| `gains.py` | `explained_gains`: the two rows of a chart that give the gain of a claim |
 | `repeat.py` | `tells`, `repeats`, `better` and `same_page`: the rules for a drawing or a screen that another one repeats. `part_of`: a ranking behind a card. `continues` and `joined`: a table that scrolls. `replaces`: a later version of a table. `with_lost_texts`: the reason, label or detail that only the dropped drawing holds |
 | `fakes.py` | The evidence, the drawings and the provider for the tests |
 | `__init__.py` | The package marker |
@@ -46,5 +48,6 @@ A reader checks a spec by eye. A diagram or a tier list in one line of text is n
 | `test_kept_content.py` | Tests that a kept drawing or table loses no reason, label, detail or row |
 | `test_repeat.py` | Tests of the repeats: hidden letters, a new column, other numbers |
 | `test_cut_drawings.py` | Tests of a cut drawing answer |
+| `test_groups.py` | Tests of the chart with groups and of the gain of a claim |
 | `test_final_version.py` | Tests of the last version of a table, the options and the check marks |
 | `test_second_look.py` | Tests of the chain question, the covered ranking and the last try |
