@@ -37,6 +37,33 @@ def supports(source: str, fact: Fact) -> bool:
     return held and not unit_differs(source, fact)
 
 
+def is_cut(fact: Fact, whole: Fact) -> bool:
+    short, longer = fact.value.strip(), whole.value.strip()
+    if fact.kind != whole.kind or same_text(fact.name) != same_text(whole.name):
+        return False
+    return short != longer and longer.startswith(short) and longer[len(short)].isalnum()
+
+
+def whole_text(value: str, source: str) -> str:
+    found = re.findall(rf"{re.escape(value.strip())}\S*", source)
+    return max((value, *found), key=len)
+
+
+def without_cut_commands(facts: list[Fact], source: str) -> tuple[list[Fact], list[str]]:
+    commands = [fact for fact in facts if fact.kind == "command"]
+    cut = [fact for fact in commands if any(is_cut(fact, one) for one in commands)]
+    kept: list[Fact] = []
+    remarks: list[str] = []
+    for fact in facts:
+        if fact in cut:
+            continue
+        if any(is_cut(one, fact) for one in cut):
+            fact = fact.model_copy(update={"value": whole_text(fact.value, source)})
+            remarks.append(f"The screen cuts the command {fact.value!r}: check the frame")
+        kept.append(fact)
+    return kept, remarks
+
+
 def drop_remark(label: str, fact: Fact, sources: tuple[str, str]) -> str:
     if any(holds(source, fact.value) for source in sources):
         unit = f" {fact.unit!r}" if fact.unit else ""

@@ -30,7 +30,8 @@ The spec step is the gap that this project fills. Code checks each field that th
 | `kinds.py` | `settle_type` and `settle_proof`: the type from a launch caption or from places with a trip word, and the proof from compared numbers |
 | `repair.py` | `settle_tags`: a known source tag for an item that cites an unknown one |
 | `ground.py` | `ground_spec`, `check_spec` and `source_use`: the check of the spec against the evidence |
-| `facts.py` | `ground_facts` and `ground_thresholds`: the check of each fact and each pass threshold. `grounds` gives the evidence text with no tag, no `[LANG]` line and no block tag |
+| `facts.py` | `ground_facts` and `ground_thresholds`: the check of each fact and each pass threshold. `without_cut_commands`: one fact for a command that the screen cuts. `grounds` gives the evidence text with no tag, no `[LANG]` line and no block tag |
+| `support.py` | `support`: if a text holds an item as a whole, or each word of it in any ending |
 | `amounts.py` | `amount_findings`: a finding for each number of an insight, a step, an example or a claim that the evidence does not hold. `UNIT_WORDS` holds the forms of each unit |
 | `number_words.py` | `NUMBER_WORDS`: the English, Swedish and Ukrainian number words. `speech_in_digits` writes the speech with digits. The scorer of the spec eval reads the same table |
 | `fakes.py` | `FakeProvider`, the spec builder and the evidence samples for tests |
@@ -70,4 +71,4 @@ The spec step is the gap that this project fills. Code checks each field that th
 | `test_facts.py` | Tests of equal facts, of units, and of the numbers in claims, steps, examples and insights | `test_number_words.py` | Tests of the number words of the speech |
 | `test_repair.py` | Tests of the tag repair and the build step rule | `test_cut_answers.py` | Tests of a cut answer |
 | `test_exact_numbers.py` | Tests of thousands, minus signs, number lists and vowel signs | `test_hidden_orders.py` | Tests of an order in a frame note, a cell or a wrapped row |
-| `test_proof.py` | Tests of the saved proof lines and of the versions of the main idea |  |  |
+| `test_proof.py` | Tests of the saved proof lines and of the versions of the main idea | `test_real_screen.py` | Tests of a cut command, a word in another form, a field name at the end of a text and the role of a stage as a definition |
