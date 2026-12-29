@@ -135,7 +135,8 @@ def test_the_kit_commit_in_pyproject_matches_the_spec() -> None:
     assert pinned <= stated
 
 
-KIT_REF = "13aa3c5b7be17da458241ca2a50fe89b58fdcac5"
+KIT_REF = "26629179aa2fb3469ef67866c217beeb2713dc02"
+KIT_PLUGINS = ("eval-kit", "gateway-guard", "house-rules", "pii-guard", "reg-check", "team-build")
 ADR_DIR = ROOT / "docs" / "adr"
 ADRS = ("0001-feature-packages.md", "0002-ports-codes-and-config-at-the-boundary.md")
 
@@ -157,7 +158,7 @@ def test_settings_pin_the_marketplace_and_keep_plugins_and_the_stop_hook() -> No
     source = settings["extraKnownMarketplaces"]["agentic-dev-kit"]["source"]
     assert source["ref"] == KIT_REF
     assert source["repo"] == "odere-pro/agentic-dev-kit"
-    assert len(settings["enabledPlugins"]) == 4
+    assert settings["enabledPlugins"] == {f"{name}@agentic-dev-kit": True for name in KIT_PLUGINS}
     assert "hooks" in settings or "stop_check" in (ROOT / "devkit.toml").read_text()
 
 
