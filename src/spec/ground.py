@@ -10,9 +10,16 @@ from kernel.models import (
     Spec,
     Term,
 )
-from spec.actions import has_steps, open_points, order_actions, settle_testable, without_repeats
+from spec.actions import (
+    has_steps,
+    open_points,
+    order_actions,
+    settle_testable,
+    with_stage_roles,
+    without_repeats,
+)
 from spec.amounts import amount_findings
-from spec.clean import drop_placeholders, plain
+from spec.clean import drop_placeholders
 from spec.entities import (
     merge_entities,
     settle_spelling,
@@ -20,7 +27,13 @@ from spec.entities import (
     with_concepts,
     without_handles,
 )
-from spec.facts import ground_facts, ground_thresholds, grounds, with_spoken
+from spec.facts import (
+    ground_facts,
+    ground_thresholds,
+    grounds,
+    with_spoken,
+    without_cut_commands,
+)
 from spec.heard import with_heard
 from spec.kinds import settle_proof, settle_type
 from spec.match import holds
@@ -28,6 +41,7 @@ from spec.offers import without_offers
 from spec.orders import order_remarks, order_tags, without_orders
 from spec.proof import main_entities, main_text, main_versions
 from spec.repair import settle_tags
+from spec.support import WORDS_ONLY, support
 from spec.tags import (
     COMMENT_TAG,
     cited_items,
@@ -40,29 +54,7 @@ from spec.tags import (
     without_comments,
 )
 
-ROW_WORD = re.compile(r"[^\W_]+(?:(?:\.|(?<=\d),(?=\d))[^\W_]+)*")
-PART_BREAK = re.compile(r"\s+(?:is|are)\s+|\s*(?:->|[:=→();]|(?<!\d),|,(?!\d))\s*|\s+-\s+")
-LINK_WORDS = frozenset({"is", "are", "the", "a", "an", "in", "of", "as", "and", "to", "for", "at"})
-WHOLE = "whole"
-WORDS_ONLY = "words"
-
 FIELD_ITEM = re.compile(r"^\s*source_tag\s*:")
-
-
-def holds_word(text: str, word: str) -> bool:
-    return holds(text, word, whole=True)
-
-
-def support(everything: str, detail: str) -> str:
-    if holds(everything, detail):
-        return WHOLE
-    parts = [part for part in PART_BREAK.split(detail) if plain(part)]
-    if len(parts) > 1 and all(holds(everything, part) for part in parts):
-        return WHOLE
-    words = [word for word in ROW_WORD.findall(detail.lower()) if word not in LINK_WORDS]
-    if words and all(holds_word(everything, word) for word in words):
-        return WORDS_ONLY
-    return ""
 
 
 def ground_mapping(insight: Insight, everything: str) -> tuple[list[str], list[str]]:
@@ -167,11 +159,13 @@ def ground_spec(spec: Spec, evidence: Evidence) -> tuple[Spec, list[str]]:
     measured, notes = grounds(own)
     spoken = with_spoken(measured, own)
     facts, fact_remarks = ground_facts(spec.facts, spoken, notes)
+    facts, cut_remarks = without_cut_commands(facts, measured)
     everything = f"{measured}\n{notes}"
     figures = f"{spoken}\n{notes}"
     insights, insight_remarks = ground_insights(spec.insights, figures)
     flow, links, flow_remarks = ground_flow(spec.flow, spec.links, everything)
     terms, term_remarks = ground_terms(spec.terms, everything)
+    terms = with_stage_roles(terms, [s for s in flow if support(everything, s.role)])
     orders = frozenset(normal_tag(tag) for tag in order_tags(evidence))
     comment_notes, comment_remarks = ground_comments(spec.comment_notes, orders)
     comment_remarks += order_remarks(evidence)
@@ -241,6 +235,7 @@ def ground_spec(spec: Spec, evidence: Evidence) -> tuple[Spec, list[str]]:
         *flow_remarks,
         *insight_remarks,
         *fact_remarks,
+        *cut_remarks,
         *version_remarks,
         *term_remarks,
         *claim_remarks,

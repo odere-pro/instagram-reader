@@ -12,6 +12,7 @@ EVIDENCE_TAG = re.compile(
 )
 JSON_MARKS = re.compile(r"""['"]?\s*\}\s*,?\s*\{?\s*$""")
 
+FIELD_END = re.compile(r"[\s,;]*\bsource_tag\s*:[\s\[\]\"'.]*$")
 SEPARATORS = re.compile(r"(?<!\S)([/|])(?:\s+[/|])+(?!\S)")
 EDGES = re.compile(r"^(?:[/|]\s+)+|(?:\s+[/|])+$|^[/|]$")
 
@@ -69,7 +70,7 @@ def without_json_marks(text: str) -> str:
 
 
 def tidy(text: str) -> str:
-    bare = without_json_marks(EVIDENCE_TAG.sub("", text))
+    bare = FIELD_END.sub("", without_json_marks(EVIDENCE_TAG.sub("", text)))
     return EDGES.sub("", SEPARATORS.sub(r"\1", " ".join(bare.split()))).strip()
 
 

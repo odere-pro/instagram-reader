@@ -1,4 +1,4 @@
-from kernel.models import NextAction, Spec
+from kernel.models import FlowStep, NextAction, Spec, Term
 from spec.clean import plain
 
 
@@ -18,6 +18,18 @@ BUILD_CRITERION = "The prototype gives each result of the source: "
 
 def undefined_terms(spec: Spec) -> list[str]:
     return [term.term for term in spec.terms if not term.definition.strip()]
+
+
+def with_stage_roles(terms: list[Term], stages: list[FlowStep]) -> list[Term]:
+    roles = {plain(stage.name): stage for stage in stages if stage.role.strip()}
+    return [
+        term.model_copy(
+            update={"status": "defined", "definition": stage.role, "source_tag": stage.source_tag}
+        )
+        if not term.definition.strip() and (stage := roles.get(plain(term.term)))
+        else term
+        for term in terms
+    ]
 
 
 def with_build(spec: Spec) -> list[NextAction]:
